@@ -1,2 +1,2 @@
-// 部署 Google Apps Script 後，把 Web App 網址貼在下面引號裡
-window.WS_API = '';
+// Google Apps Script Web App 網址（後端）
+window.WS_API = 'https://script.google.com/macros/s/AKfycbxyngcxbNauYsxcR-h8tppEINGIoS_IwE4aRS7fiEsK6ONNevEQp7kfRsduYOmTXJRz6g/exec';
