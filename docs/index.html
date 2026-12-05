@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>倉儲登錄平台</title>
+<script src="config.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=IBM+Plex+Sans:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 安靜、可靠的工作工具，像印刷廠的出貨單。
+   IDEA: 倉庫的庫存卡（bin card）— 每本書一張卡，在庫數字大、異動一行一行往下記。
+   PICTURE: 書卡清單本身就是畫面；每張卡有在庫大數字與「已出／在庫」色條。
+   COLOUR and TYPE: 紙白 + 墨黑，青色(印刷 C 版)為主色帶，洋紅(M 版)只標警示；Noto Sans TC + IBM Plex 數字。
+   LAYOUT: 頂部青色帶放公司名與總數；下方分頁；卡片網格；細節從右側抽屜滑出。 */
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf8,#0f1416);--card:light-dark(#fff,#172024);--ink:light-dark(#141414,#eef2f3);--mute:light-dark(#5f6669,#9aa6aa);--line:light-dark(#e3e5e2,#2a363b);--c:#0094c8;--c2:light-dark(#e3f4fa,#123341);--m:#d6006f;--m2:light-dark(#fde7f1,#3a1027);--ok:#1b8a4b;--y:light-dark(#fff6d6,#3a3210)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+.n{font-family:"IBM Plex Sans","Noto Sans TC",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:9px 14px;min-height:44px}
+button.p{background:var(--c);border-color:var(--c);color:#fff;font-weight:700}
+button.d{color:var(--m);border-color:var(--m)}
+button.s{min-height:34px;padding:4px 10px;font-size:14px}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--c);outline-offset:2px}
+input,select,textarea{width:100%;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);min-height:44px}
+label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+.hide{display:none!important}
+/* login */
+#login{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+#login .art{background:var(--c);color:#fff;padding:clamp(28px,6vw,80px);display:flex;flex-direction:column;justify-content:space-between}
+#login h1{font-size:clamp(36px,5vw,52px);line-height:1.05;margin:0 0 12px;font-weight:900;text-wrap:balance}
+#login .art p{max-width:30em;opacity:.92}
+#login form{align-self:center;justify-self:center;width:min(380px,90vw);padding:32px 0}
+#login h2{font-size:24px;margin:0 0 6px}
+.demo{margin-top:22px;font-size:13px;color:var(--mute);background:var(--y);padding:12px;border-radius:8px}
+.demo b{color:var(--ink)}
+.err{color:var(--m);font-size:14px;min-height:22px;margin-top:8px}
+@media(max-width:760px){#login{grid-template-columns:1fr}#login .art{min-height:42vh}}
+/* app */
+header{background:var(--c);color:#fff;padding:18px max(4vw,16px) 0}
+.top{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.co{font-size:clamp(26px,4vw,40px);font-weight:900;line-height:1.1;margin:0}
+.co small{display:block;font-size:14px;font-weight:500;opacity:.85}
+.top .sp{flex:1}
+.who{font-size:14px;text-align:right;opacity:.95}
+header select{width:auto;background:rgba(255,255,255,.15);border-color:rgba(255,255,255,.4);color:#fff}
+header select option{color:#141414}
+header button{background:transparent;color:#fff;border-color:rgba(255,255,255,.5)}
+.kpi{display:flex;gap:clamp(16px,4vw,48px);flex-wrap:wrap;margin:18px 0 14px}
+.kpi div{font-size:13px;opacity:.9}.kpi b{display:block;font-size:clamp(22px,3vw,30px);line-height:1.1}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav button{border:0;border-radius:8px 8px 0 0;background:transparent;color:#fff;opacity:.85;white-space:nowrap}
+nav button.on{background:var(--bg);color:var(--ink);opacity:1;font-weight:700}
+main{padding:20px max(4vw,16px) 60px;max-width:1300px;margin:0 auto}
+.bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.bar input{flex:1 1 260px}.bar select{flex:0 1 190px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:14px}
+.bk{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;cursor:pointer;text-align:left;width:100%;display:block}
+.bk:hover{border-color:var(--c)}
+.bk h3{margin:0;font-size:18px;line-height:1.3}
+.bk .meta{font-size:13px;color:var(--mute);margin-top:2px}
+.ed{display:grid;grid-template-columns:4.5em minmax(0,1fr) auto;gap:8px;align-items:center;margin-top:10px;font-size:14px}
+.ed .q{font-size:22px;font-weight:600;text-align:right}
+.ed .q.neg{color:var(--m)}
+.meter{height:8px;background:var(--c2);border-radius:4px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--c)}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--c2);margin:6px 4px 0 0;white-space:nowrap}
+.tag.w{background:var(--m2);color:var(--m)}.tag.y{background:var(--y)}
+.empty{padding:40px;text-align:center;color:var(--mute);border:1px dashed var(--line);border-radius:12px}
+table{width:100%;border-collapse:collapse;font-size:15px;background:var(--card)}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:500}
+td.r,th.r{text-align:right}
+.plus{color:var(--ok)}.minus{color:var(--ink)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:18px}
+.panel h2{font-size:20px;margin:0 0 4px}
+.panel .sub{color:var(--mute);font-size:14px;margin:0 0 8px}
+.f2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:0 14px}
+.line{display:grid;grid-template-columns:minmax(0,1fr) 110px 44px;gap:8px;margin-top:8px;align-items:center}
+.warn{color:var(--m);font-size:13px}
+.hint{font-size:13px;color:var(--mute)}
+#drawer{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;justify-content:flex-end;z-index:9}
+#drawer .in{background:var(--bg);width:min(720px,100%);height:100%;overflow:auto;padding:22px}
+#drawer h2{font-size:26px;margin:0}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+.cols div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+.cols b{display:block;font-size:24px}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:8px;z-index:20;transition:opacity .3s}
+.scroll{overflow-x:auto}
+@media(prefers-reduced-motion:no-preference){#drawer .in{animation:sl .22s ease-out}@keyframes sl{from{transform:translateX(40px);opacity:0}}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.who{text-align:left}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<section id="login">
+  <div class="art">
+    <div>
+      <h1>書籍倉儲<br>與出貨登錄</h1>
+      <p>登入後只會看到貴公司的書籍：目前在庫、已出貨給誰、何時出貨，以及預計出貨與待確認的數量。</p>
+    </div>
+    <p style="font-size:13px">帳號由印研所開通。忘記密碼請聯絡窗口補發。</p>
+  </div>
+  <form id="lf">
+    <h2>登入</h2>
+    <label for="lu">帳號</label><input id="lu" autocomplete="username" required>
+    <label for="lp">密碼</label><input id="lp" type="password" autocomplete="current-password" required>
+    <div class="err" id="le"></div>
+    <button class="p" style="width:100%;margin-top:6px">登入</button>
+    <div class="demo">帳號與密碼請向印研所窗口索取。登入後可在右上角「改密碼」。</div>
+  </form>
+</section>
+
+<section id="app" class="hide">
+  <header>
+    <div class="top">
+      <h1 class="co" id="coName"></h1>
+      <select id="coSel" class="hide" aria-label="切換客戶"></select>
+      <span class="sp"></span>
+      <div class="who" id="who"></div>
+      <button id="pwb" class="s">改密碼</button><button id="out" class="s">登出</button>
+    </div>
+    <div class="kpi" id="kpi"></div>
+    <nav id="nav"></nav>
+  </header>
+  <main id="main"></main>
+</section>
+<div id="drawer" class="hide"><div class="in" id="dIn"></div></div>
+<div id="toast" class="hide"></div>
+
+<script>
+{
+let CL={};
+const ROLE={admin:'內部管理',edit:'客戶・可修改',view:'客戶・僅閱覽'};
+const IN=['初版入庫','補貨入庫','再版入庫','重印入庫','退回入庫'];
+const OUT=['出貨','報廢／NG'];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Number(n).toLocaleString('zh-TW');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const uid=()=>Math.random().toString(36).slice(2,9);
+const $=id=>document.getElementById(id);
+
+/* ---------- 後端連線（Google Apps Script） ---------- */
+const API=window.WS_API||'';
+let D={items:[],moves:[],addr:[],wh:[],users:[]};
+const W=m=>m.wh||'main';const whName=id=>(D.wh.find(w=>w.id===id)||{name:'印研所總部'}).name;
+const whOpts=sel=>D.wh.map(w=>`<option value="${w.id}" ${w.id===sel?'selected':''}>${esc(w.name)}</option>`).join('');
+let me=null,co=null,tab='books',q='',flt='all',sort='recent',whF='',TOKEN=null,NI=[],NM=[],NA=null;
+try{TOKEN=sessionStorage.getItem('ws-t')}catch(e){}
+async function api(action,body={}){
+  if(!API)throw new Error('尚未設定後端網址（config.js）');
+  let j;try{const r=await fetch(API,{method:'POST',body:JSON.stringify({...body,action,token:TOKEN})});j=await r.json()}catch(e){throw new Error('連不上伺服器，請檢查網路後再試')}
+  if(!j.ok){if(action!=='login'&&/登入|停用/.test(j.error))showLogin(j.error);throw new Error(j.error)}return j.data}
+function setD(d){D={items:d.items,moves:d.moves,addr:d.addr,wh:d.wh||[],users:d.users||[]};CL=d.clients;me=d.me}
+async function reload(){setD(await api('load'));render()}
+async function act(action,body,msg){document.body.style.cursor='progress';try{const r=await api(action,body);await reload();if(msg)toast(msg);return r}catch(e){toast(e.message);throw e}finally{document.body.style.cursor=''}}
+async function commit(msg){const items=NI,moves=NM,newAddr=NA;NI=[];NM=[];NA=null;if(!moves.length&&!items.length)return;await act('addMoves',{items,moves,newAddr},msg).catch(()=>{})}
+function showLogin(msg){TOKEN=null;me=null;try{sessionStorage.removeItem('ws-t')}catch(e){}$('app').classList.add('hide');$('login').classList.remove('hide');$('lp').value='';$('le').textContent=msg||''}
+
+const toast=t=>{const e=$('toast');e.textContent=t;e.classList.remove('hide');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.add('hide'),2600)};
+const isAdmin=()=>me&&me.role==='admin';
+const stat=(it,w=whF)=>{let stock=0,shipped=0,plan=0,pend=0,inq=0,last='';for(const m of D.moves)if(m.item===it.id&&(!w||W(m)===w)){if(m.status==='done'){stock+=m.qty;if(m.type==='出貨')shipped-=m.qty;if(m.qty>0)inq+=m.qty}else if(m.status==='pending')pend-=m.qty;else plan-=m.qty;if(m.date>last)last=m.date}return{stock,shipped,plan,pend,inq,last,avail:stock-plan}};
+const myItems=()=>D.items.filter(i=>i.client===co);
+const titles=()=>{const g={};for(const it of myItems()){(g[it.title]=g[it.title]||{title:it.title,eds:[],last:''}).eds.push({it,s:stat(it)})}for(const t of Object.values(g))t.last=t.eds.reduce((a,e)=>e.s.last>a?e.s.last:a,'');return Object.values(g)};
+
+/* ---------- 登入 ---------- */
+$('lf').onsubmit=async e=>{e.preventDefault();$('le').textContent='登入中…';try{const r=await api('login',{u:$('lu').value.trim(),p:$('lp').value});TOKEN=r.token;try{sessionStorage.setItem('ws-t',TOKEN)}catch(e){}setD(await api('load'));$('le').textContent='';start()}catch(err){$('le').textContent=err.message}};
+$('out').onclick=()=>{api('logout').catch(()=>{});showLogin('')};
+$('pwb').onclick=()=>{$('dIn').innerHTML=`<div style="display:flex;gap:10px;align-items:start"><h2 style="flex:1">更改我的密碼</h2><button id="dx" class="s">關閉</button></div><form id="cpf"><label for="cp1">新密碼（至少 6 個字）</label><input id="cp1" type="password" autocomplete="new-password" required minlength="6"><label for="cp2">再輸入一次</label><input id="cp2" type="password" autocomplete="new-password" required><div id="cpw" class="warn"></div><button class="p" style="margin-top:12px">儲存</button></form>`;$('drawer').classList.remove('hide');$('dx').onclick=closeD;
+  $('cpf').onsubmit=e=>{e.preventDefault();if($('cp1').value!==$('cp2').value){$('cpw').textContent='兩次輸入不一樣。';return}api('changePw',{p:$('cp1').value}).then(()=>{closeD();toast('密碼已更新')}).catch(err=>$('cpw').textContent=err.message)}};
+function start(){$('login').classList.add('hide');$('app').classList.remove('hide');co=me.client||co||'xunye';tab='books';
+  const s=$('coSel');s.classList.toggle('hide',!isAdmin());s.innerHTML=Object.entries(CL).map(([k,v])=>`<option value="${k}">${esc(v.name)}</option>`).join('');s.value=co;s.onchange=()=>{co=s.value;render()};render()}
+
+function tabs(){const t=[['books','書籍庫存'],['plan','預計出貨'],['log','異動紀錄']];if(me.role!=='view')t.splice(1,0,['ship',isAdmin()?'出貨登打':'出貨申請']);if(isAdmin())t.push(['stock','補貨・退回・特裝盒'],['wh','倉庫區'],['addr','收件地址'],['users','帳號管理']);else t.push(['addr','收件地址']);return t}
+function render(){
+  const c=CL[co];$('coName').innerHTML=esc(c.name)+(c.alt?`<small>${esc(c.alt)}</small>`:'')+(isAdmin()?'<small>內部檢視中</small>':'');
+  $('who').innerHTML=esc(me.name)+'<br>'+esc(ROLE[me.role]);
+  const its=myItems().map(i=>stat(i));const sum=k=>its.reduce((a,s)=>a+s[k],0);
+  $('kpi').innerHTML=`${whF?`<div>倉庫區<b>${esc(whName(whF))}</b></div>`:''}<div>品項<b class="n">${its.length}</b></div><div>目前在庫<b class="n">${fmt(sum('stock'))}</b></div><div>累計已出貨<b class="n">${fmt(sum('shipped'))}</b></div><div>預計未出<b class="n">${fmt(sum('plan'))}</b></div><div>待確認（未扣）<b class="n">${fmt(sum('pend'))}</b></div>`;
+  $('nav').innerHTML=tabs().map(([k,v])=>`<button data-t="${k}" class="${k===tab?'on':''}">${v}</button>`).join('');
+  $('nav').querySelectorAll('button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
+  ({books,ship,plan:planV,log,stock,wh:whV,addr:addrV,users:usersV})[tab]();
+}
+
+/* ---------- 書籍庫存 ---------- */
+function books(){
+  $('main').innerHTML=`<div class="bar"><input id="q" placeholder="搜尋書名、版本、收件單位、備註…" value="${esc(q)}" aria-label="搜尋">
+  <select id="flt" aria-label="篩選"><option value="all">全部</option><option value="stock">有庫存</option><option value="zero">已出完</option><option value="plan">有預計出貨</option><option value="pend">有待確認</option><option value="neg">庫存異常（負數）</option></select>
+  <select id="sort" aria-label="排序"><option value="recent">最近異動優先</option><option value="name">書名</option><option value="stock">在庫多→少</option><option value="low">在庫少→多</option></select>
+  ${isAdmin()?`<select id="whf" aria-label="倉庫區"><option value="">全部倉庫區</option>${whOpts(whF)}</select>`:''}
+  ${isAdmin()?'<button id="newb">＋ 新增書籍</button>':''}</div><div id="list"></div>`;
+  $('flt').value=flt;$('sort').value=sort;if($('whf'))$('whf').onchange=e=>{whF=e.target.value;render()};
+  $('q').oninput=e=>{q=e.target.value;list()};$('flt').onchange=e=>{flt=e.target.value;list()};$('sort').onchange=e=>{sort=e.target.value;list()};
+  if($('newb'))$('newb').onclick=newBook;list();
+}
+function list(){
+  const k=q.trim().toLowerCase();
+  let T=titles().filter(t=>{if(!k)return true;if(t.title.toLowerCase().includes(k))return true;return t.eds.some(e=>e.it.ed.toLowerCase().includes(k)||e.it.note.toLowerCase().includes(k)||D.moves.some(m=>m.item===e.it.id&&((m.to||'').toLowerCase().includes(k)||(m.note||'').toLowerCase().includes(k))))});
+  const f={stock:t=>t.eds.some(e=>e.s.stock>0),zero:t=>t.eds.every(e=>e.s.stock===0),plan:t=>t.eds.some(e=>e.s.plan>0),pend:t=>t.eds.some(e=>e.s.pend>0),neg:t=>t.eds.some(e=>e.s.stock<0)}[flt];if(f)T=T.filter(f);
+  const tot=t=>t.eds.reduce((a,e)=>a+e.s.stock,0);
+  T.sort({recent:(a,b)=>b.last.localeCompare(a.last),name:(a,b)=>a.title.localeCompare(b.title,'zh-Hant'),stock:(a,b)=>tot(b)-tot(a),low:(a,b)=>tot(a)-tot(b)}[sort]);
+  $('list').innerHTML=T.length?'<div class="grid">'+T.map(t=>`<button class="bk" data-t="${esc(t.title)}"><h3>${esc(t.title)}</h3><div class="meta">最近異動 ${t.last||'日期待補'}</div>
+  ${t.eds.map(({it,s})=>{const tot=Math.max(s.inq,1),pct=Math.max(0,Math.min(100,s.stock/tot*100));return `<div class="ed"><span>${esc(it.ed.replace(/（.*）/,''))}</span><span class="meter" title="在庫 ${s.stock}／入庫 ${s.inq}"><i style="width:${pct}%"></i></span><span class="q n ${s.stock<0?'neg':''}">${fmt(s.stock)}<small style="font-size:12px;color:var(--mute)"> ${esc(it.unit)}</small></span></div>`}).join('')}
+  <div>${t.eds.map(({it,s})=>(s.plan?`<span class="tag">${esc(it.ed.slice(0,2))}預計出 ${fmt(s.plan)}</span>`:'')+(s.pend?`<span class="tag y">${esc(it.ed.slice(0,2))}待確認 ${fmt(s.pend)}</span>`:'')+(s.stock<0?`<span class="tag w">庫存為負，需盤點</span>`:'')).join('')}</div></button>`).join('')+'</div>'
+  :`<div class="empty">${myItems().length?'找不到符合的書籍，換個關鍵字試試。':'這個客戶還沒有建立書籍。'+(isAdmin()?'按「＋ 新增書籍」開始。':'')}</div>`;
+  $('list').querySelectorAll('.bk').forEach(b=>b.onclick=()=>detail(b.dataset.t));
+}
+function detail(title){
+  const eds=myItems().filter(i=>i.title===title);const ids=eds.map(i=>i.id);
+  const ms=D.moves.filter(m=>ids.includes(m.item)&&(isAdmin()||!m.type.startsWith('調倉'))).sort((a,b)=>(b.date||'0').localeCompare(a.date||'0'));
+  const st={done:'',plan:'<span class="tag">預計</span>',req:'<span class="tag">客戶申請</span>',pending:'<span class="tag y">待確認</span>'};
+  $('dIn').innerHTML=`<div style="display:flex;gap:10px;align-items:start"><h2 style="flex:1">${esc(title)}</h2><button id="dx" class="s">關閉</button></div>
+  <div class="cols">${eds.map(it=>{const s=stat(it);return `<div><span class="hint">${esc(it.ed)}</span><b class="n" style="${s.stock<0?'color:var(--m)':''}">${fmt(s.stock)} ${esc(it.unit)}</b><span class="hint">已出 ${fmt(s.shipped)}・可用 ${fmt(s.avail)}</span>${isAdmin()&&D.wh.length>1?`<div class="hint" style="margin-top:4px">${D.wh.map(w=>{const v=stat(it,w.id).stock;return v?esc(w.name)+' '+fmt(v):''}).filter(Boolean).join('・')}</div>`:''}${it.note?`<div class="hint" style="margin-top:4px">${esc(it.note)}</div>`:''}</div>`}).join('')}</div>
+  <div class="scroll"><table class="stack"><thead><tr><th>日期</th><th>版本</th><th>類型</th><th>對象</th>${isAdmin()?'<th>倉庫區</th>':''}<th class="r">數量</th><th>備註</th>${isAdmin()?'<th></th>':''}</tr></thead><tbody>
+  ${ms.map(m=>{const it=eds.find(i=>i.id===m.item);return `<tr><td class="n">${m.date||'待補'}</td><td>${esc(it.ed.replace(/（.*）/,''))}</td><td>${esc(m.type)} ${st[m.status]||''}</td><td>${esc(m.to)}</td>${isAdmin()?`<td class="hint">${esc(whName(W(m)))}</td>`:''}<td class="r n ${m.qty>0?'plus':''}">${m.qty>0?'+':''}${fmt(m.qty)}</td><td class="hint">${esc(m.note)}${m.no?'<br>單號 '+esc(m.no):''}</td>${isAdmin()?`<td>${m.status!=='done'?`<button class="s" data-ok="${m.id}">確認出貨</button> `:''}<button class="s d" data-del="${m.id}">刪除</button></td>`:''}</tr>`}).join('')}
+  </tbody></table></div>`;
+  $('drawer').classList.remove('hide');$('dx').onclick=closeD;
+  $('dIn').querySelectorAll('[data-ok]').forEach(b=>b.onclick=()=>{const m=D.moves.find(x=>x.id===b.dataset.ok);act('setMove',{id:m.id,patch:{status:'done',type:'出貨',date:m.date&&m.date<=today()?m.date:today(),note:(m.note?m.note+'；':'')+'由 '+me.name+' 確認出貨'}},'已確認出貨並扣庫存').then(()=>detail(title)).catch(()=>{})});
+  $('dIn').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(b.dataset.c){act('delMove',{id:b.dataset.del},'已刪除一筆紀錄').then(()=>detail(title)).catch(()=>{})}else{b.dataset.c=1;b.textContent='再按一次確認'}});
+}
+const closeD=()=>$('drawer').classList.add('hide');
+$('drawer').onclick=e=>{if(e.target.id==='drawer')closeD()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeD()});
+
+function itemOpts(sel){return myItems().map(it=>{const s=stat(it);return `<option value="${it.id}" ${it.id===sel?'selected':''}>${esc(it.title)}｜${esc(it.ed)}（可用 ${fmt(s.avail)}）</option>`}).join('')}
+function pick(id,req){return `<select id="${id}S" aria-label="選擇收件單位"><option value="">${req?'請選擇':'（不填）'}</option>${addrList().map(a=>`<option>${esc(a.name)}</option>`).join('')}<option value="__new">＋ 其他／新的單位…</option></select><input id="${id}" class="hide" style="margin-top:6px" placeholder="輸入單位名稱">`}
+function bindPick(id,cb){const S=$(id+'S'),I=$(id);S.onchange=()=>{if(S.value==='__new'){I.classList.remove('hide');I.value='';I.focus()}else{I.classList.add('hide');I.value=S.value}cb&&cb(I.value)}}
+function addrList(){return D.addr.filter(a=>a.clients.includes(co))}
+
+/* ---------- 出貨登打 / 出貨申請 ---------- */
+function ship(){
+  const adm=isAdmin();
+  const pend=D.moves.filter(m=>m.status==='plan'||m.status==='req').filter(m=>myItems().some(i=>i.id===m.item)).sort((a,b)=>a.date.localeCompare(b.date));
+  $('main').innerHTML=`<div class="panel"><h2>${adm?'登打出貨':'送出出貨申請'}</h2><p class="sub">${adm?'選日期、收件單位與書籍數量。「已出貨」會立即扣庫存；「預計出貨」先保留，出車後再按確認。':'送出後由印研所確認，確認出貨後才會扣庫存。'}</p>
+  <form id="sf"><div class="f2"><div><label for="sd">出貨日期</label><input id="sd" type="date" value="${today()}" required></div>
+  <div><label for="stoS">收件單位</label>${pick('sto',1)}</div>
+  <div class="${isAdmin()?'':'hide'}"><label for="swh">從哪個倉庫區出</label><select id="swh">${whOpts(whF||'main')}</select></div>
+  <div><label for="sad">地址</label><input id="sad" placeholder="選擇收件單位會自動帶入"></div>
+  ${adm?`<div><label for="sst">狀態</label><select id="sst"><option value="done">已出貨（扣庫存）</option><option value="plan">預計出貨（先不扣，出車再確認）</option></select></div>
+  <div><label for="slg">物流</label><input id="slg" list="lgl" placeholder="例：大榮、順豐、便利袋"><datalist id="lgl"><option value="大榮"><option value="順豐"><option value="大隆"><option value="便利袋"><option value="啦啦"><option value="郵寄"><option value="專車"></datalist></div>
+  <div><label for="sno">託運單號</label><input id="sno"></div>`:''}</div>
+  <label>書籍與數量</label><div id="lines"></div><button type="button" id="addl" class="s" style="margin-top:8px">＋ 再加一本</button>
+  <label for="snt">備註</label><textarea id="snt" rows="2" placeholder="例：採購單號、需包氣泡、貼貼紙"></textarea>
+  <div id="sw" class="warn" style="margin-top:8px"></div><button class="p" style="margin-top:10px">${adm?'儲存出貨':'送出申請'}</button></form></div>
+  <p class="hint">預計出貨和客戶申請都在「預計出貨」分頁，依日期排好，出車後在那裡按確認。</p>`;
+  const addLine=()=>{const d=document.createElement('div');d.className='line';d.innerHTML=`<select aria-label="書籍">${itemOpts()}</select><input type="number" min="1" placeholder="數量" aria-label="數量" required><button type="button" class="s" aria-label="移除">✕</button>`;d.querySelector('button').onclick=()=>{d.remove();chk()};d.querySelectorAll('select,input').forEach(x=>x.oninput=chk);$('lines').append(d)};
+  const chk=()=>{const w=[];$('lines').querySelectorAll('.line').forEach(l=>{const it=D.items.find(i=>i.id===l.children[0].value),n=+l.children[1].value;const av=it?stat(it,$('swh').value).avail:0;if(it&&n>av)w.push(`${it.title}｜${it.ed} 在「${whName($('swh').value)}」可用只有 ${av}`)});$('sw').textContent=w.length?'注意：'+w.join('；')+'。仍可儲存，但庫存會變負數。':''};
+  addLine();$('addl').onclick=addLine;$('swh').onchange=chk;
+  bindPick('sto',v=>{const a=D.addr.find(x=>x.name===v);$('sad').value=a?a.addr:'';$('snt').placeholder=a&&a.note?'此單位備註：'+a.note:'例：採購單號、需包氣泡、貼貼紙'});
+  $('sf').onsubmit=e=>{e.preventDefault();if(!$('sto').value.trim()){$('sw').textContent='請選擇收件單位。';return}const g=uid();let c=0;const status=adm?$('sst').value:'req';
+    $('lines').querySelectorAll('.line').forEach(l=>{const n=+l.children[1].value;if(!n)return;NM.push({id:uid(),item:l.children[0].value,date:$('sd').value,type:status==='done'?'出貨':status==='plan'?'預計出貨':'出貨申請',qty:-n,to:$('sto').value.trim(),status,wh:$('swh').value,note:$('snt').value.trim(),by:me.name,at:new Date().toISOString(),g,addr:$('sad').value,lg:adm?$('slg').value:'',no:adm?$('sno').value:''});c++});
+    if(!D.addr.some(a=>a.name===$('sto').value.trim()))NA={name:$('sto').value.trim(),addr:$('sad').value};
+    commit(`已${status==='done'?'登打出貨':status==='plan'?'登記預定':'送出申請'} ${c} 筆`)};
+}
+
+/* ---------- 補貨・退回・特裝盒 ---------- */
+function stock(){
+  $('main').innerHTML=`<div class="panel"><h2>補貨・再版・重印・退回・報廢</h2><p class="sub">入庫類會加回庫存；報廢／NG 會扣掉。重印時可以先記「報廢／NG」再記「重印入庫」，兩筆都留紀錄。</p>
+  <form id="rf"><div class="f2"><div><label for="rt">類型</label><select id="rt">${['補貨入庫','再版入庫','重印入庫','退回入庫','報廢／NG','盤點調整'].map(x=>`<option>${x}</option>`).join('')}</select></div>
+  <div><label for="ri">書籍</label><select id="ri">${itemOpts()}</select></div><div><label for="rq">數量</label><input id="rq" type="number" required></div>
+  <div><label for="rd">日期</label><input id="rd" type="date" value="${today()}"></div><div><label for="rh">倉庫區</label><select id="rh">${whOpts(whF||'main')}</select></div><div><label for="rwS">來源／退回自</label>${pick('rw')}</div></div>
+  <label for="rn">備註</label><input id="rn" placeholder="例：P49 降墨重印、換貨退回 68 套"><p class="hint">盤點調整的數量可填負數，例如實點少 13 就填 −13。</p><button class="p">儲存</button></form></div>
+  <div class="panel"><h2>特裝盒：組裝與拆解</h2><p class="sub">平裝、特裝、空盒各自有庫存。組裝＝平裝減、空盒減、特裝加；拆解＝反過來，盒子可選擇回收成空盒或報廢。</p>
+  <form id="kf"><div class="f2"><div><label for="kk">動作</label><select id="kk"><option value="a">組裝：平裝 → 特裝</option><option value="d">拆解：特裝 → 平裝</option></select></div>
+  <div><label for="kt">書名</label><select id="kt">${[...new Set(myItems().map(i=>i.title))].map(t=>`<option>${esc(t)}</option>`).join('')}</select></div>
+  <div><label for="kq">數量（套）</label><input id="kq" type="number" min="1" required></div><div><label for="kd">日期</label><input id="kd" type="date" value="${today()}"></div><div><label for="kh">在哪個倉庫區組裝／拆解</label><select id="kh">${whOpts(whF||'main')}</select></div></div>
+  <label><input type="checkbox" id="kb" style="width:auto;min-height:0" checked> 一併追蹤空盒庫存（沒有空盒品項會自動建立）</label>
+  <label id="krl"><input type="checkbox" id="kr" style="width:auto;min-height:0" checked> 拆解時盒子回收成空盒（不勾＝盒子報廢）</label>
+  <div id="kw" class="warn"></div><button class="p" style="margin-top:8px">執行</button></form></div>`;
+  bindPick('rw');
+  $('rf').onsubmit=e=>{e.preventDefault();const t=$('rt').value,n=+$('rq').value;const qty=t==='報廢／NG'?-Math.abs(n):t==='盤點調整'?n:Math.abs(n);NM.push({id:uid(),item:$('ri').value,date:$('rd').value,type:t,qty,to:$('rw').value,status:'done',wh:$('rh').value,note:$('rn').value,by:me.name});commit('已記錄 '+t)};
+  $('kf').onsubmit=e=>{e.preventDefault();const t=$('kt').value,n=+$('kq').value,a=$('kk').value==='a',d=$('kd').value,g=uid();
+    const find=ed=>myItems().find(i=>i.title===t&&i.ed.startsWith(ed));let p=find('平裝'),s=find('特裝');
+    if(!p||!s){$('kw').textContent='這本書需要同時有「平裝」與「特裝」兩個品項。可在書籍庫存按「新增書籍」補上。';return}
+    let b=find('空盒');if($('kb').checked&&!b){b={id:'i'+uid(),client:co,title:t,ed:'空盒',unit:'個',note:'特裝盒空盒'};NI.push(b)}
+    const P=(it,q,type,to)=>NM.push({id:uid(),item:it.id,date:d,type,qty:q,to,status:'done',wh:$('kh').value,note:a?'組裝':'拆解',by:me.name,g});
+    if(a){P(p,-n,'組裝轉出','→ 特裝');P(s,n,'組裝轉入','← 平裝');if(b&&$('kb').checked)P(b,-n,'組裝用盒','→ 特裝')}
+    else{P(s,-n,'拆解轉出','→ 平裝');P(p,n,'拆解轉入','← 特裝');if(b&&$('kb').checked&&$('kr').checked)P(b,n,'拆解回收盒','← 特裝')}
+    commit(a?`已組裝 ${n} 套特裝`:`已拆解 ${n} 套特裝`)};
+}
+
+/* ---------- 預計出貨 ---------- */
+function planV(){
+  const adm=isAdmin();const ids=myItems().map(i=>i.id);
+  const P=D.moves.filter(m=>(m.status==='plan'||m.status==='req')&&ids.includes(m.item)&&(!whF||W(m)===whF)).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+  const days=[...new Set(P.map(m=>m.date))];
+  $('main').innerHTML=`<p class="sub" style="color:var(--mute)">預計出貨先保留數量、不扣庫存；出車後按「確認已出貨」才扣。${me.role!=='view'?'要新增請到「'+(adm?'出貨登打':'出貨申請')+'」。':''}</p>`+(days.length?days.map(d=>{const r=P.filter(m=>m.date===d);const late=d&&d<today();return `<div class="panel"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 style="flex:1">${d||'日期未定'}${late?' <span class="tag w">已過預計日，請確認是否出車</span>':''}</h2>${adm?`<button class="s p" data-all="${esc(d)}">這天全部確認出貨</button>`:''}</div>
+  <div class="scroll"><table class="stack"><thead><tr><th>收件單位</th><th>書籍</th>${adm?'<th>倉庫區</th>':''}<th class="r">數量</th><th>狀態</th>${adm?'<th></th>':''}</tr></thead><tbody>${r.map(m=>{const it=D.items.find(i=>i.id===m.item);const av=stat(it,W(m)).stock;return `<tr><td>${esc(m.to)}</td><td>${esc(it.title)}｜${esc(it.ed.replace(/（.*）/,''))}</td>${adm?`<td class="hint">${esc(whName(W(m)))}</td>`:''}<td class="r n">${fmt(-m.qty)}${adm&&-m.qty>av?'<br><span class="warn">在庫只有 '+fmt(av)+'</span>':''}</td><td>${m.status==='req'?'客戶申請':'預計出貨'}</td>${adm?`<td><button class="s" data-ok="${m.id}">確認已出貨</button> <button class="s d" data-x="${m.id}">取消</button></td>`:''}</tr>`}).join('')}</tbody></table></div></div>`}).join(''):'<div class="empty">目前沒有預計出貨。</div>');
+  const ok=m=>api('setMove',{id:m.id,patch:{status:'done',type:'出貨',date:(!m.date||m.date>today())?today():m.date,note:(m.note?m.note+'；':'')+'由 '+me.name+' 確認出貨'}});
+  $('main').querySelectorAll('[data-ok]').forEach(b=>b.onclick=()=>{b.disabled=true;ok(D.moves.find(x=>x.id===b.dataset.ok)).then(reload).then(()=>toast('已確認出貨並扣庫存')).catch(e=>toast(e.message))});
+  $('main').querySelectorAll('[data-all]').forEach(b=>b.onclick=async()=>{if(!b.dataset.c){b.dataset.c=1;b.textContent='再按一次確認全部';return}b.disabled=true;b.textContent='處理中…';try{for(const m of P.filter(m=>m.date===b.dataset.all))await ok(m);await reload();toast('這天的預計出貨已全部確認')}catch(e){toast(e.message);reload()}});
+  $('main').querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{if(!b.dataset.c){b.dataset.c=1;b.textContent='再按一次取消';return}act('delMove',{id:b.dataset.x},'已取消這筆預計出貨').catch(()=>{})});
+}
+
+/* ---------- 倉庫區 ---------- */
+function whV(){
+  const ids=myItems().map(i=>i.id);
+  const tot=w=>D.moves.filter(m=>ids.includes(m.item)&&m.status==='done'&&W(m)===w).reduce((a,m)=>a+m.qty,0);
+  $('main').innerHTML=`<div class="panel"><h2>倉庫區</h2><p class="sub">每筆入庫、出貨、組裝都會記在某個倉庫區。例如主倉、組裝廠、裝訂廠或客戶寄放區，各自算庫存。上方「書籍庫存」可以只看某一區。</p>
+  <div class="scroll"><table class="stack"><thead><tr><th>倉庫區</th><th>備註</th><th class="r">${esc(CL[co].name)} 在庫</th></tr></thead><tbody>${D.wh.map(w=>`<tr><td>${esc(w.name)}</td><td class="hint">${esc(w.note)}</td><td class="r n">${fmt(tot(w.id))}</td></tr>`).join('')}</tbody></table></div>
+  <form id="wf"><div class="f2"><div><label for="wn">新倉庫區名稱</label><input id="wn" required placeholder="例：佳可組裝廠、同一裝訂、鎵群庫存"></div><div><label for="wo">備註</label><input id="wo" placeholder="地址、聯絡方式"></div></div><button class="p" style="margin-top:10px">新增倉庫區</button></form></div>
+  <div class="panel"><h2>調倉</h2><p class="sub">把貨從一個倉庫區移到另一個，總庫存不變，兩邊各留一筆紀錄。例如新書在同一裝訂出完一批後，把剩下的全部移到佳可貨倉。</p>
+  <form id="tf"><div class="f2"><div><label for="ti">書籍</label><select id="ti">${myItems().map(it=>`<option value="${it.id}">${esc(it.title)}｜${esc(it.ed)}</option>`).join('')}</select></div>
+  <div><label for="tfm">從</label><select id="tfm">${whOpts('main')}</select></div><div><label for="tto">到</label><select id="tto">${whOpts(D.wh[1]?.id)}</select></div>
+  <div><label for="tq">數量</label><input id="tq" type="number" min="1" required><button type="button" id="tall" class="s" style="margin-top:6px">帶入「從」的全部在庫</button></div><div><label for="td">日期</label><input id="td" type="date" value="${today()}"></div></div>
+  <label for="tn">備註</label><input id="tn"><div id="tw" class="warn"></div><button class="p" style="margin-top:10px">調倉</button></form></div>`;
+  $('wf').onsubmit=e=>{e.preventDefault();const n=$('wn').value.trim();if(D.wh.some(w=>w.name===n)){toast('已有同名倉庫區');return}act('addWh',{name:n,note:$('wo').value.trim()},'已新增倉庫區「'+n+'」').catch(()=>{})};
+  $('tall').onclick=()=>{$('tq').value=Math.max(0,stat(D.items.find(i=>i.id===$('ti').value),$('tfm').value).stock)};
+  $('tf').onsubmit=e=>{e.preventDefault();const a=$('tfm').value,b=$('tto').value,n=+$('tq').value,it=$('ti').value;if(a===b){$('tw').textContent='「從」和「到」要是不同的倉庫區。';return}
+    const av=stat(D.items.find(i=>i.id===it),a).stock;if(n>av&&!$('tw').dataset.c){$('tw').dataset.c=1;$('tw').textContent=`「${whName(a)}」只有 ${av}，再按一次仍要調倉。`;return}
+    const g=uid(),base={item:it,date:$('td').value,status:'done',note:$('tn').value,by:me.name,g};
+    NM.push({...base,id:uid(),type:'調倉轉出',qty:-n,to:'→ '+whName(b),wh:a},{...base,id:uid(),type:'調倉轉入',qty:n,to:'← '+whName(a),wh:b});commit('已調倉 '+n)};
+}
+
+/* ---------- 異動紀錄 ---------- */
+function log(){
+  const ids=myItems().map(i=>i.id);const ms=D.moves.filter(m=>ids.includes(m.item)&&(isAdmin()||!m.type.startsWith('調倉'))).sort((a,b)=>(b.date||'0').localeCompare(a.date||'0'));
+  $('main').innerHTML=`<div class="bar"><input id="lq" placeholder="篩選：書名、收件單位、類型…" aria-label="篩選"><select id="lt" aria-label="類型"><option value="">全部類型</option>${[...new Set(ms.map(m=>m.type))].map(t=>`<option>${esc(t)}</option>`).join('')}</select>${isAdmin()?'<button id="cp">複製為 CSV</button>':''}</div><div id="lg"></div>`;
+  const draw=()=>{const k=$('lq').value.trim().toLowerCase(),t=$('lt').value;const r=ms.filter(m=>{const it=D.items.find(i=>i.id===m.item);return(!t||m.type===t)&&(!k||(it.title+it.ed+m.to+m.type+m.note).toLowerCase().includes(k))}).slice(0,300);
+    $('lg').innerHTML=`<div class="scroll"><table class="stack"><thead><tr><th>日期</th><th>書籍</th><th>類型</th><th>對象</th><th class="r">數量</th><th>登打</th></tr></thead><tbody>${r.map(m=>{const it=D.items.find(i=>i.id===m.item);return `<tr><td class="n">${m.date||'待補'}</td><td>${esc(it.title)}｜${esc(it.ed.replace(/（.*）/,''))}</td><td>${esc(m.type)}${m.status==='pending'?'（待確認）':m.status!=='done'?'（未扣）':''}</td><td>${esc(m.to)}</td><td class="r n ${m.qty>0?'plus':''}">${m.qty>0?'+':''}${fmt(m.qty)}</td><td class="hint">${esc(m.by)}</td></tr>`}).join('')}</tbody></table></div>${r.length===300?'<p class="hint">只顯示最新 300 筆，請用篩選縮小範圍。</p>':''}`};
+  $('lq').oninput=draw;$('lt').onchange=draw;draw();
+  if($('cp'))$('cp').onclick=async()=>{const rows=[['日期','書名','版本','類型','對象','數量','狀態','備註']].concat(ms.map(m=>{const it=D.items.find(i=>i.id===m.item);return[m.date,it.title,it.ed,m.type,m.to,m.qty,m.status,m.note]}));try{await navigator.clipboard.writeText(rows.map(r=>r.map(c=>'"'+String(c??'').replace(/"/g,'""')+'"').join(',')).join('\n'));toast('已複製，可貼到試算表')}catch(e){toast('瀏覽器不允許複製')}};
+}
+
+/* ---------- 地址 ---------- */
+function addrV(){
+  const adm=isAdmin()||me.role==='edit';const A=addrList();
+  $('main').innerHTML=`${adm?`<div class="panel"><h2>新增收件單位</h2><form id="af"><div class="f2"><div><label for="an">單位名稱</label><input id="an" required></div><div><label for="aa">地址</label><input id="aa"></div><div><label for="ao">備註（物流、公休、包裝要求）</label><input id="ao"></div></div><button class="p" style="margin-top:10px">新增</button></form></div>`:''}
+  <div class="scroll"><table class="stack"><thead><tr><th>單位</th><th>地址</th><th>備註</th>${isAdmin()?'<th></th>':''}</tr></thead><tbody>${A.map(a=>`<tr><td>${esc(a.name)}</td><td>${esc(a.addr)||'<span class="hint">待補</span>'}</td><td class="hint">${esc(a.note)}</td>${isAdmin()?`<td><button class="s d" data-d="${a.id}">移除</button></td>`:''}</tr>`).join('')}</tbody></table></div>`;
+  if($('af'))$('af').onsubmit=e=>{e.preventDefault();act('addAddr',{name:$('an').value.trim(),addr:$('aa').value.trim(),note:$('ao').value.trim()},'已新增').catch(()=>{})};
+  $('main').querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{if(!b.dataset.c){b.dataset.c=1;b.textContent='再按一次移除';return}act('delAddr',{id:b.dataset.d},'已移除').catch(()=>{})});
+}
+
+/* ---------- 帳號 ---------- */
+function usersV(){
+  $('main').innerHTML=`<div class="panel"><h2>開通帳號</h2><p class="sub">客戶帳號只看得到自己公司。忘記密碼就按「補發密碼」，把新密碼給對方。</p><form id="uf"><div class="f2"><div><label for="uu">帳號</label><input id="uu" required></div><div><label for="un">顯示名稱</label><input id="un" required></div>
+  <div><label for="uc">公司</label><select id="uc">${Object.entries(CL).map(([k,v])=>`<option value="${k}">${esc(v.name)}</option>`).join('')}<option value="">（內部）</option></select></div><div><label for="ur">權限</label><select id="ur"><option value="view">客戶・僅閱覽</option><option value="edit">客戶・可修改</option><option value="admin">內部管理</option></select></div></div><div id="uw" class="warn"></div><button class="p" style="margin-top:10px">開通並產生密碼</button></form><div id="np"></div></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>帳號</th><th>名稱</th><th>公司</th><th>權限</th><th>狀態</th><th></th></tr></thead><tbody>${D.users.map(u=>`<tr><td class="n">${esc(u.u)}</td><td>${esc(u.name)}</td><td>${u.client?esc(CL[u.client].name):'內部'}</td><td>${ROLE[u.role]}</td><td>${u.off?'<span class="tag w">停用</span>':'使用中'}</td><td>${u.u!==me.u?`<button class="s" data-r="${esc(u.u)}">補發密碼</button> <button class="s ${u.off?'':'d'}" data-o="${esc(u.u)}">${u.off?'啟用':'停用'}</button>`:''}</td></tr>`).join('')}</tbody></table></div>`;
+  const show=(u,p)=>{$('np').innerHTML=`<p style="background:var(--y);padding:12px;border-radius:8px;margin-top:12px">帳號 <b class="n">${esc(u)}</b> 的密碼：<b class="n" style="font-size:20px">${esc(p)}</b><br><span class="hint">只會顯示這一次，請直接傳給對方。</span></p>`};
+  $('uf').onsubmit=e=>{e.preventDefault();const u=$('uu').value.trim();if(D.users.some(x=>x.u===u)){$('uw').textContent='這個帳號已存在。';return}const role=$('ur').value,client=role==='admin'?null:$('uc').value||null;if(role!=='admin'&&!client){$('uw').textContent='客戶帳號要選公司。';return}act('addUser',{u,role,client,name:$('un').value.trim()}).then(r=>show(u,r.pw)).catch(()=>{})};
+  $('main').querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{const u=b.dataset.r;act('resetPw',{u}).then(r=>show(u,r.pw)).catch(()=>{})});
+  $('main').querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>act('toggleUser',{u:b.dataset.o}).catch(()=>{}));
+}
+function newBook(){
+  const E=[['平裝','本'],['特裝','套'],['空盒','個']];
+  $('dIn').innerHTML=`<div style="display:flex;gap:10px;align-items:start"><h2 style="flex:1">新增書籍到 ${esc(CL[co].name)}</h2><button id="dx" class="s">關閉</button></div>
+  <form id="nf"><label for="nt">書名＋冊次</label><input id="nt" required placeholder="例：誅殺關係2">
+  <p class="hint">勾選這本書有哪些版本，填入庫數量（還沒到貨可以填 0，到貨後再用「補貨入庫」記）。</p>
+  ${E.map(([e,u],k)=>`<div class="line" style="grid-template-columns:minmax(0,1fr) 120px"><label style="margin:0;color:var(--ink)"><input type="checkbox" data-e="${e}" data-u="${u}" ${k<2?'checked':''} style="width:auto;min-height:0"> ${e}（${u}）</label><input type="number" min="0" value="0" aria-label="${e}數量" data-q="${e}"></div>`).join('')}
+  <div class="line" style="grid-template-columns:minmax(0,1fr) 90px 120px"><input id="nx" placeholder="其他版本名稱（例：書衣＋番外）"><select id="nxu" aria-label="單位"><option>本</option><option>套</option><option>個</option></select><input id="nxq" type="number" min="0" value="0" aria-label="其他版本數量"></div>
+  <div class="f2"><div><label for="nd">入庫日期</label><input id="nd" type="date" value="${today()}"></div><div><label for="nh">放在哪個倉庫區</label><select id="nh">${whOpts(whF||'main')}</select></div></div>
+  <label for="nn">備註</label><input id="nn"><div id="nw" class="warn"></div><button class="p" style="margin-top:12px">新增</button></form>`;
+  $('drawer').classList.remove('hide');$('dx').onclick=closeD;
+  $('nf').onsubmit=e=>{e.preventDefault();const t=$('nt').value.trim();const L=[...$('nf').querySelectorAll('[data-e]')].filter(c=>c.checked).map(c=>[c.dataset.e,c.dataset.u,+$('nf').querySelector(`[data-q="${c.dataset.e}"]`).value]);
+    if($('nx').value.trim())L.push([$('nx').value.trim(),$('nxu').value,+$('nxq').value]);
+    if(!L.length){$('nw').textContent='至少要勾一個版本。';return}
+    const dup=L.filter(([ed])=>myItems().some(i=>i.title===t&&i.ed===ed));if(dup.length){$('nw').textContent=`「${t}」已經有 ${dup.map(d=>d[0]).join('、')}，要加數量請用「補貨入庫」。`;return}
+    L.forEach(([ed,unit,n])=>{const id='i'+uid();NI.push({id,client:co,title:t,ed,unit,note:$('nn').value.trim()});if(n)NM.push({id:uid(),item:id,date:$('nd').value,type:'初版入庫',qty:n,to:'',status:'done',wh:$('nh').value,note:'',by:me.name})});
+    closeD();commit(`已新增「${t}」${L.map(l=>l[0]).join('、')}`)};
+}
+if(TOKEN)api('load').then(d=>{setD(d);start()}).catch(()=>showLogin(''));
+}
+</script>
+</body>
+</html>

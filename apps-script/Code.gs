@@ -1,0 +1,258 @@
+/**
+ * 書籍倉儲與出貨登錄平台：Google Apps Script 後端
+ * 資料放在這份試算表的分頁：Users、Items、Moves、Addr、Wh、Sessions。
+ * 網頁（GitHub Pages）用 POST 呼叫這個 Web App，每次都帶 token；
+ * 權限在這裡檢查，客戶只拿得到自己公司的資料，也看不到倉庫區。
+ */
+
+// 客戶公司清單放在試算表的 Clients 分頁（id、name、alt），不寫在程式裡
+function clients_() {
+  const o = {};
+  read_('Clients').forEach(c => { o[c.id] = { name: c.name, alt: c.alt || '' }; });
+  return o;
+}
+
+const COLS = {
+  Users: ['u', 'salt', 'hash', 'role', 'client', 'name', 'off'],
+  Items: ['id', 'client', 'title', 'ed', 'unit', 'note'],
+  Moves: ['id', 'item', 'date', 'type', 'qty', 'to', 'status', 'note', 'by', 'at', 'g', 'wh', 'addr', 'lg', 'no'],
+  Addr: ['id', 'name', 'addr', 'note', 'clients'],
+  Wh: ['id', 'name', 'note'],
+  Sessions: ['token', 'u', 'exp'],
+  Clients: ['id', 'name', 'alt'],
+};
+const SESSION_HOURS = 12;
+
+/* ---------------- 試算表存取 ---------------- */
+function sheet_(name) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(name);
+  if (!sh) {
+    sh = ss.insertSheet(name);
+    sh.getRange(1, 1, 1, COLS[name].length).setValues([COLS[name]]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+    sh.getRange('A:Z').setNumberFormat('@'); // 全部當文字存，避免日期被自動轉換
+  }
+  return sh;
+}
+function read_(name) {
+  const sh = sheet_(name);
+  const v = sh.getDataRange().getValues();
+  const head = v.shift() || COLS[name];
+  return v.filter(r => r[0] !== '').map(r => {
+    const o = {};
+    head.forEach((h, i) => {
+      let x = r[i];
+      if (x instanceof Date) x = Utilities.formatDate(x, 'Asia/Taipei', 'yyyy-MM-dd');
+      o[h] = x;
+    });
+    if ('qty' in o) o.qty = Number(o.qty) || 0;
+    if ('off' in o) o.off = o.off === true || o.off === 'TRUE' || o.off === 'true';
+    if ('clients' in o) o.clients = String(o.clients || '').split(',').filter(String);
+    return o;
+  });
+}
+function row_(name, o) {
+  return COLS[name].map(c => {
+    const x = o[c];
+    if (Array.isArray(x)) return x.join(',');
+    if (x === undefined || x === null) return '';
+    return typeof x === 'boolean' ? String(x) : String(x);
+  });
+}
+function append_(name, list) {
+  if (!list.length) return;
+  const sh = sheet_(name);
+  sh.getRange(sh.getLastRow() + 1, 1, list.length, COLS[name].length).setNumberFormat('@').setValues(list.map(o => row_(name, o)));
+}
+function update_(name, key, val, patch) {
+  const sh = sheet_(name);
+  const v = sh.getDataRange().getValues();
+  const head = v[0];
+  const k = head.indexOf(key);
+  for (let i = 1; i < v.length; i++) {
+    if (String(v[i][k]) === String(val)) {
+      if (patch === null) { sh.deleteRow(i + 1); return true; }
+      Object.keys(patch).forEach(p => {
+        const c = head.indexOf(p);
+        if (c >= 0) sh.getRange(i + 1, c + 1).setNumberFormat('@').setValue(String(patch[p]));
+      });
+      return true;
+    }
+  }
+  return false;
+}
+
+/* ---------------- 密碼與登入 ---------------- */
+function hash_(salt, pw) {
+  const b = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + '|' + pw, Utilities.Charset.UTF_8);
+  return b.map(x => ('0' + (x & 0xff).toString(16)).slice(-2)).join('');
+}
+function genPw_() {
+  const a = 'abcdefghjkmnpqrstuvwxyz23456789';
+  let s = '';
+  for (let i = 0; i < 8; i++) s += a[Math.floor(Math.random() * a.length)];
+  return s;
+}
+function userOf_(token) {
+  if (!token) throw new Error('請重新登入');
+  const cache = CacheService.getScriptCache();
+  let u = cache.get('t:' + token);
+  if (!u) {
+    const s = read_('Sessions').find(x => x.token === token && Number(x.exp) > Date.now());
+    if (!s) throw new Error('登入已過期，請重新登入');
+    u = s.u;
+    cache.put('t:' + token, u, 600);
+  }
+  const user = read_('Users').find(x => x.u === u && !x.off);
+  if (!user) throw new Error('帳號已停用');
+  return user;
+}
+function pub_(u) { return { u: u.u, role: u.role, client: u.client || null, name: u.name }; }
+
+/* ---------------- Web App 入口 ---------------- */
+function doGet() {
+  return ContentService.createTextOutput('倉儲平台後端運作中。');
+}
+function doPost(e) {
+  let out;
+  try {
+    const req = JSON.parse(e.postData.contents);
+    out = { ok: true, data: handle_(req.action, req) };
+  } catch (err) {
+    out = { ok: false, error: String(err.message || err) };
+  }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function handle_(action, r) {
+  if (action === 'login') {
+    const u = read_('Users').find(x => x.u === String(r.u || '').trim() && !x.off);
+    if (!u || hash_(u.salt, String(r.p || '')) !== u.hash) {
+      Utilities.sleep(800);
+      throw new Error('帳號或密碼不正確，或帳號已停用。');
+    }
+    const token = Utilities.getUuid() + Utilities.getUuid().slice(0, 8);
+    append_('Sessions', [{ token, u: u.u, exp: Date.now() + SESSION_HOURS * 3600e3 }]);
+    return { token, me: pub_(u) };
+  }
+
+  const me = userOf_(r.token);
+  const admin = me.role === 'admin';
+  const lock = LockService.getScriptLock();
+
+  if (action === 'load') return load_(me);
+  if (action === 'logout') { update_('Sessions', 'token', r.token, null); CacheService.getScriptCache().remove('t:' + r.token); return true; }
+
+  lock.waitLock(20000);
+  try {
+    const stamp = new Date().toISOString();
+    switch (action) {
+      case 'addMoves': {
+        const items = read_('Items');
+        const newItems = admin ? (r.items || []) : [];
+        const known = new Set(items.concat(newItems).filter(i => admin || i.client === me.client).map(i => i.id));
+        const moves = (r.moves || []).map(m => {
+          if (!known.has(m.item)) throw new Error('沒有這本書的權限');
+          if (!admin) {
+            if (me.role !== 'edit') throw new Error('僅閱覽帳號不能新增');
+            m = { item: m.item, date: m.date, to: m.to, qty: -Math.abs(Number(m.qty)), note: m.note, addr: m.addr, type: '出貨申請', status: 'req', wh: 'main' };
+          }
+          return Object.assign({}, m, { id: m.id || Utilities.getUuid().slice(0, 8), by: me.name, at: stamp });
+        });
+        append_('Items', newItems.map(i => Object.assign({}, i, { id: i.id || Utilities.getUuid().slice(0, 8) })));
+        append_('Moves', moves);
+        if (r.newAddr && (admin || me.role === 'edit')) {
+          const A = read_('Addr');
+          if (!A.some(a => a.name === r.newAddr.name)) append_('Addr', [{ id: Utilities.getUuid().slice(0, 8), name: r.newAddr.name, addr: r.newAddr.addr || '', note: '', clients: admin ? Object.keys(clients_()) : [me.client] }]);
+        }
+        return moves.length;
+      }
+      case 'setMove': {
+        if (!admin) throw new Error('只有內部可以確認');
+        const p = {};
+        ['status', 'type', 'date', 'note'].forEach(k => { if (k in r.patch) p[k] = r.patch[k]; });
+        return update_('Moves', 'id', r.id, p);
+      }
+      case 'delMove': if (!admin) throw new Error('只有內部可以刪除'); return update_('Moves', 'id', r.id, null);
+      case 'addAddr': {
+        if (!admin && me.role !== 'edit') throw new Error('沒有權限');
+        append_('Addr', [{ id: Utilities.getUuid().slice(0, 8), name: r.name, addr: r.addr, note: r.note, clients: admin ? Object.keys(clients_()) : [me.client] }]);
+        return true;
+      }
+      case 'delAddr': if (!admin) throw new Error('沒有權限'); return update_('Addr', 'id', r.id, null);
+      case 'addWh': if (!admin) throw new Error('沒有權限'); append_('Wh', [{ id: 'w' + Utilities.getUuid().slice(0, 6), name: r.name, note: r.note }]); return true;
+      case 'addUser': {
+        if (!admin) throw new Error('沒有權限');
+        if (read_('Users').some(x => x.u === r.u)) throw new Error('這個帳號已存在');
+        const pw = genPw_(), salt = Utilities.getUuid();
+        append_('Users', [{ u: r.u, salt, hash: hash_(salt, pw), role: r.role, client: r.role === 'admin' ? '' : r.client, name: r.name, off: false }]);
+        return { pw };
+      }
+      case 'resetPw': {
+        if (!admin) throw new Error('沒有權限');
+        const pw = genPw_(), salt = Utilities.getUuid();
+        update_('Users', 'u', r.u, { salt, hash: hash_(salt, pw) });
+        return { pw };
+      }
+      case 'toggleUser': {
+        if (!admin) throw new Error('沒有權限');
+        if (r.u === me.u) throw new Error('不能停用自己');
+        const u = read_('Users').find(x => x.u === r.u);
+        return update_('Users', 'u', r.u, { off: !u.off });
+      }
+      case 'changePw': {
+        if (String(r.p || '').length < 6) throw new Error('新密碼至少 6 個字');
+        const salt = Utilities.getUuid();
+        return update_('Users', 'u', me.u, { salt, hash: hash_(salt, r.p) });
+      }
+    }
+    throw new Error('不認得的動作：' + action);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function load_(me) {
+  const admin = me.role === 'admin';
+  let items = read_('Items'), moves = read_('Moves'), addr = read_('Addr');
+  if (!admin) {
+    items = items.filter(i => i.client === me.client);
+    const ids = new Set(items.map(i => i.id));
+    moves = moves.filter(m => ids.has(m.item) && !String(m.type).startsWith('調倉')).map(m => { const c = Object.assign({}, m); delete c.wh; return c; });
+    addr = addr.filter(a => a.clients.includes(me.client));
+  }
+  const out = { me: pub_(me), clients: clients_(), items, moves, addr };
+  if (admin) {
+    out.wh = read_('Wh');
+    out.users = read_('Users').map(u => ({ u: u.u, role: u.role, client: u.client || null, name: u.name, off: u.off }));
+  }
+  return out;
+}
+
+/* ---------------- 第一次設定 ----------------
+ * 在 Apps Script 編輯器選 setup 執行一次：建立分頁、匯入 Seed.gs 的資料、
+ * 建立 admin 帳號（密碼會顯示在執行紀錄裡，登入後請到「帳號管理」改掉）。
+ */
+function setup() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  Object.keys(COLS).forEach(sheet_);
+  if (read_('Items').length) { Logger.log('已經有資料，略過匯入。'); return; }
+  append_('Clients', SEED.clients);
+  append_('Wh', SEED.wh);
+  append_('Items', SEED.items);
+  append_('Moves', SEED.moves);
+  append_('Addr', SEED.addr);
+  const pw = genPw_(), salt = Utilities.getUuid();
+  append_('Users', [{ u: 'admin', salt, hash: hash_(salt, pw), role: 'admin', client: '', name: '印研所 管理者', off: false }]);
+  const def = ss.getSheetByName('工作表1') || ss.getSheetByName('Sheet1');
+  if (def && ss.getSheets().length > 1) ss.deleteSheet(def);
+  Logger.log('設定完成。admin 的密碼：' + pw);
+}
+
+/* 清掉過期的登入紀錄，可以設定成每天自動執行 */
+function cleanSessions() {
+  const sh = sheet_('Sessions');
+  const v = sh.getDataRange().getValues();
+  for (let i = v.length - 1; i >= 1; i--) if (Number(v[i][2]) < Date.now()) sh.deleteRow(i + 1);
+}
