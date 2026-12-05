@@ -87,6 +87,12 @@ td.r,th.r{text-align:right}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
 .cols div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
 .cols b{display:block;font-size:24px}
+
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.seg button{border:0;border-radius:0;min-height:44px}.seg button.on{background:var(--c);color:#fff;font-weight:700}
+.sheet{font-size:14px}.sheet thead th{background:#1f3a44;color:#fff;font-weight:700;position:sticky;top:0;white-space:nowrap}
+.sheet td{padding:6px 10px}.sheet tbody tr{cursor:pointer}.sheet tbody tr:nth-child(4n+3),.sheet tbody tr:nth-child(4n+4){background:var(--c2)}.sheet tbody tr:hover{outline:2px solid var(--c);outline-offset:-2px}
+.sheet .nm{white-space:nowrap;font-weight:500}.sheet .b{font-weight:700}.sheet .neg,.sheet .adj{color:var(--m)}.sheet .pd{background:var(--y)}
+.sheet .memo{min-width:320px;font-size:13px;color:var(--mute)}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:8px;z-index:20;transition:opacity .3s}
 .scroll{overflow-x:auto}
 @media(prefers-reduced-motion:no-preference){#drawer .in{animation:sl .22s ease-out}@keyframes sl{from{transform:translateX(40px);opacity:0}}}
@@ -147,6 +153,7 @@ const API=window.WS_API||'';
 let D={items:[],moves:[],addr:[],wh:[],users:[]};
 const W=m=>m.wh||'main';const whName=id=>(D.wh.find(w=>w.id===id)||{name:'印研所總部'}).name;
 const whOpts=sel=>D.wh.map(w=>`<option value="${w.id}" ${w.id===sel?'selected':''}>${esc(w.name)}</option>`).join('');
+let view='card';try{view=localStorage.getItem('ws-view')||'card'}catch(e){}
 let me=null,co=null,tab='books',q='',flt='all',sort='recent',whF='',TOKEN=null,NI=[],NM=[],NA=null;
 try{TOKEN=sessionStorage.getItem('ws-t')}catch(e){}
 async function api(action,body={}){
@@ -191,7 +198,9 @@ function books(){
   <select id="flt" aria-label="篩選"><option value="all">全部</option><option value="stock">有庫存</option><option value="zero">已出完</option><option value="plan">有預計出貨</option><option value="pend">有待確認</option><option value="neg">庫存異常（負數）</option></select>
   <select id="sort" aria-label="排序"><option value="recent">最近異動優先</option><option value="name">書名</option><option value="stock">在庫多→少</option><option value="low">在庫少→多</option></select>
   ${isAdmin()?`<select id="whf" aria-label="倉庫區"><option value="">全部倉庫區</option>${whOpts(whF)}</select>`:''}
+  <div class="seg" role="group" aria-label="顯示方式"><button type="button" data-v="card" class="${view==='card'?'on':''}">卡片</button><button type="button" data-v="table" class="${view==='table'?'on':''}">總表</button></div>
   ${isAdmin()?'<button id="newb">＋ 新增書籍</button>':''}</div><div id="list"></div>`;
+  $('main').querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{view=b.dataset.v;try{localStorage.setItem('ws-view',view)}catch(e){}books()});
   $('flt').value=flt;$('sort').value=sort;if($('whf'))$('whf').onchange=e=>{whF=e.target.value;render()};
   $('q').oninput=e=>{q=e.target.value;list()};$('flt').onchange=e=>{flt=e.target.value;list()};$('sort').onchange=e=>{sort=e.target.value;list()};
   if($('newb'))$('newb').onclick=newBook;list();
@@ -202,6 +211,7 @@ function list(){
   const f={stock:t=>t.eds.some(e=>e.s.stock>0),zero:t=>t.eds.every(e=>e.s.stock===0),plan:t=>t.eds.some(e=>e.s.plan>0),pend:t=>t.eds.some(e=>e.s.pend>0),neg:t=>t.eds.some(e=>e.s.stock<0)}[flt];if(f)T=T.filter(f);
   const tot=t=>t.eds.reduce((a,e)=>a+e.s.stock,0);
   T.sort({recent:(a,b)=>b.last.localeCompare(a.last),name:(a,b)=>a.title.localeCompare(b.title,'zh-Hant'),stock:(a,b)=>tot(b)-tot(a),low:(a,b)=>tot(a)-tot(b)}[sort]);
+  if(view==='table'){table(T);return}
   $('list').innerHTML=T.length?'<div class="grid">'+T.map(t=>`<button class="bk" data-t="${esc(t.title)}"><h3>${esc(t.title)}</h3><div class="meta">最近異動 ${t.last||'日期待補'}</div>
   ${t.eds.map(({it,s})=>{const tot=Math.max(s.inq,1),pct=Math.max(0,Math.min(100,s.stock/tot*100));return `<div class="ed"><span>${esc(it.ed.replace(/（.*）/,''))}</span><span class="meter" title="在庫 ${s.stock}／入庫 ${s.inq}"><i style="width:${pct}%"></i></span><span class="q n ${s.stock<0?'neg':''}">${fmt(s.stock)}<small style="font-size:12px;color:var(--mute)"> ${esc(it.unit)}</small></span></div>`}).join('')}
   <div>${t.eds.map(({it,s})=>(s.plan?`<span class="tag">${esc(it.ed.slice(0,2))}預計出 ${fmt(s.plan)}</span>`:'')+(s.pend?`<span class="tag y">${esc(it.ed.slice(0,2))}待確認 ${fmt(s.pend)}</span>`:'')+(s.stock<0?`<span class="tag w">庫存為負，需盤點</span>`:'')).join('')}</div></button>`).join('')+'</div>'
@@ -220,6 +230,20 @@ function detail(title){
   $('drawer').classList.remove('hide');$('dx').onclick=closeD;
   $('dIn').querySelectorAll('[data-ok]').forEach(b=>b.onclick=()=>{const m=D.moves.find(x=>x.id===b.dataset.ok);act('setMove',{id:m.id,patch:{status:'done',type:'出貨',date:m.date&&m.date<=today()?m.date:today(),note:(m.note?m.note+'；':'')+'由 '+me.name+' 確認出貨'}},'已確認出貨並扣庫存').then(()=>detail(title)).catch(()=>{})});
   $('dIn').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(b.dataset.c){act('delMove',{id:b.dataset.del},'已刪除一筆紀錄').then(()=>detail(title)).catch(()=>{})}else{b.dataset.c=1;b.textContent='再按一次確認'}});
+}
+const SUPPLY=['初版入庫','補貨入庫','再版入庫','重印入庫'];
+function table(T){
+  const rows=T.flatMap(t=>t.eds.map(e=>({t,...e})));
+  if(!rows.length){$('list').innerHTML='<div class="empty">找不到符合的書籍。</div>';return}
+  const md=d=>d?d.slice(5).replace(/^0/,'').replace('-0','/').replace('-','/'):'待補';
+  $('list').innerHTML=`<div class="scroll"><table class="sheet"><thead><tr><th>書名｜版本</th><th class="r">數量</th><th class="r">調整(±)</th><th class="r">已出貨</th><th class="r">剩餘</th><th class="r">待確認<br>(未扣)</th><th class="r">預計未出</th><th>出貨紀錄</th></tr></thead><tbody>${rows.map(({t,it,s})=>{
+    const ms=D.moves.filter(m=>m.item===it.id&&(!whF||W(m)===whF));
+    const sup=ms.filter(m=>m.status==='done'&&SUPPLY.includes(m.type)).reduce((a,m)=>a+m.qty,0);
+    const adj=ms.filter(m=>m.status==='done'&&!SUPPLY.includes(m.type)&&m.type!=='出貨').reduce((a,m)=>a+m.qty,0);
+    const sh=ms.filter(m=>m.status==='done'&&m.type==='出貨').sort((a,b)=>(a.date||'9').localeCompare(b.date||'9')).map(m=>md(m.date)+esc(m.to)+fmt(-m.qty));
+    const pe=ms.filter(m=>m.status==='pending').map(m=>md(m.date)+esc(m.to)+fmt(-m.qty));
+    return `<tr data-t="${esc(t.title)}"><td class="nm">${esc(t.title)}｜${esc(it.ed.replace(/（.*）/,''))}</td><td class="r n">${fmt(sup)}</td><td class="r n ${adj?'adj':''}">${adj?(adj>0?'+':'')+fmt(adj):''}</td><td class="r n">${fmt(s.shipped)}</td><td class="r n b ${s.stock<0?'neg':''}">${fmt(s.stock)}</td><td class="r n ${s.pend?'pd':''}">${s.pend?fmt(s.pend):''}</td><td class="r n">${s.plan?fmt(s.plan):''}</td><td class="memo">${sh.join('、')}${pe.length?'｜待確認：'+pe.join('、'):''}${it.note?'｜'+esc(it.note):''}</td></tr>`}).join('')}</tbody></table></div><p class="hint">點任一列看完整紀錄。數量＝初版＋補貨＋再版＋重印；調整＝退回、組裝拆解、盤點、報廢等。</p>`;
+  $('list').querySelectorAll('tr[data-t]').forEach(tr=>tr.onclick=()=>detail(tr.dataset.t));
 }
 const closeD=()=>$('drawer').classList.add('hide');
 $('drawer').onclick=e=>{if(e.target.id==='drawer')closeD()};
