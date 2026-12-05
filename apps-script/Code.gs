@@ -256,3 +256,18 @@ function cleanSessions() {
   const v = sh.getDataRange().getValues();
   for (let i = v.length - 1; i >= 1; i--) if (Number(v[i][2]) < Date.now()) sh.deleteRow(i + 1);
 }
+
+/* 重設 admin 密碼：在編輯器選 resetAdmin 執行，新密碼會顯示在執行紀錄。
+ * admin 帳號不存在時會自動建立。不需要重新部署。 */
+function resetAdmin() {
+  const users = read_('Users');
+  Logger.log('目前帳號數：' + users.length + '（' + users.map(u => u.u).join('、') + '）');
+  const pw = genPw_(), salt = Utilities.getUuid();
+  if (users.some(u => u.u === 'admin')) {
+    update_('Users', 'u', 'admin', { salt, hash: hash_(salt, pw), off: false });
+  } else {
+    append_('Users', [{ u: 'admin', salt, hash: hash_(salt, pw), role: 'admin', client: '', name: '印研所 管理者', off: false }]);
+    Logger.log('原本沒有 admin 帳號，已建立。');
+  }
+  Logger.log('admin 的新密碼：' + pw);
+}

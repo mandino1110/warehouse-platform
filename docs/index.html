@@ -106,7 +106,7 @@ td.r,th.r{text-align:right}
   <form id="lf">
     <h2>登入</h2>
     <label for="lu">帳號</label><input id="lu" autocomplete="username" required>
-    <label for="lp">密碼</label><input id="lp" type="password" autocomplete="current-password" required>
+    <label for="lp">密碼</label><input id="lp" type="password" autocomplete="current-password" required><label style="display:flex;gap:8px;align-items:center;margin-top:8px;color:var(--ink)"><input type="checkbox" id="lshow" style="width:20px;min-height:20px"> 顯示密碼</label>
     <div class="err" id="le"></div>
     <button class="p" style="width:100%;margin-top:6px">登入</button>
     <div class="demo">帳號與密碼請向印研所窗口索取。登入後可在右上角「改密碼」。</div>
@@ -166,6 +166,7 @@ const myItems=()=>D.items.filter(i=>i.client===co);
 const titles=()=>{const g={};for(const it of myItems()){(g[it.title]=g[it.title]||{title:it.title,eds:[],last:''}).eds.push({it,s:stat(it)})}for(const t of Object.values(g))t.last=t.eds.reduce((a,e)=>e.s.last>a?e.s.last:a,'');return Object.values(g)};
 
 /* ---------- 登入 ---------- */
+$('lshow').onchange=e=>{$('lp').type=e.target.checked?'text':'password'};
 $('lf').onsubmit=async e=>{e.preventDefault();$('le').textContent='登入中…';try{const r=await api('login',{u:$('lu').value.trim(),p:$('lp').value});TOKEN=r.token;try{sessionStorage.setItem('ws-t',TOKEN)}catch(e){}setD(await api('load'));$('le').textContent='';start()}catch(err){$('le').textContent=err.message}};
 $('out').onclick=()=>{api('logout').catch(()=>{});showLogin('')};
 $('pwb').onclick=()=>{$('dIn').innerHTML=`<div style="display:flex;gap:10px;align-items:start"><h2 style="flex:1">更改我的密碼</h2><button id="dx" class="s">關閉</button></div><form id="cpf"><label for="cp1">新密碼（至少 6 個字）</label><input id="cp1" type="password" autocomplete="new-password" required minlength="6"><label for="cp2">再輸入一次</label><input id="cp2" type="password" autocomplete="new-password" required><div id="cpw" class="warn"></div><button class="p" style="margin-top:12px">儲存</button></form>`;$('drawer').classList.remove('hide');$('dx').onclick=closeD;
