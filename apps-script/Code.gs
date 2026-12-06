@@ -143,8 +143,10 @@ function doPost(e) {
 
 function handle_(action, r) {
   if (action === 'login') {
-    const u = read_('Users').find(x => x.u === String(r.u || '').trim() && !x.off);
-    if (!u || hash_(u.salt, String(r.p || '')) !== u.hash) {
+    // 帳號、密碼都不分大小寫（使用者要求）；舊的大小寫混合密碼照原樣輸入也能登入
+    const uid = String(r.u || '').trim().toLowerCase(), pw = String(r.p || '').trim();
+    const u = read_('Users').find(x => String(x.u).toLowerCase() === uid && !x.off);
+    if (!u || (hash_(u.salt, pw.toLowerCase()) !== u.hash && hash_(u.salt, pw) !== u.hash)) {
       Utilities.sleep(800);
       throw new Error('帳號或密碼不正確，或帳號已停用。');
     }
@@ -207,7 +209,7 @@ function handle_(action, r) {
       case 'addWh': if (!admin) throw new Error('沒有權限'); append_('Wh', [{ id: 'w' + Utilities.getUuid().slice(0, 6), name: r.name, note: r.note }]); return true;
       case 'addUser': {
         if (!admin) throw new Error('沒有權限');
-        if (read_('Users').some(x => x.u === r.u)) throw new Error('這個帳號已存在');
+        if (read_('Users').some(x => String(x.u).toLowerCase() === String(r.u).trim().toLowerCase())) throw new Error('這個帳號已存在（帳號不分大小寫）');
         const pw = genPw_(), salt = Utilities.getUuid();
         append_('Users', [{ u: r.u, salt, hash: hash_(salt, pw), role: r.role, client: r.role === 'admin' ? '' : r.client, name: r.name, off: false }]);
         return { pw };
@@ -227,7 +229,7 @@ function handle_(action, r) {
       case 'changePw': {
         if (String(r.p || '').length < 6) throw new Error('新密碼至少 6 個字');
         const salt = Utilities.getUuid();
-        return update_('Users', 'u', me.u, { salt, hash: hash_(salt, r.p) });
+        return update_('Users', 'u', me.u, { salt, hash: hash_(salt, String(r.p).trim().toLowerCase()) });
       }
     }
     throw new Error('不認得的動作：' + action);
