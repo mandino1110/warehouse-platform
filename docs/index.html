@@ -189,7 +189,8 @@ function render(){
   const c=CL[co];$('coName').innerHTML=esc(c.name)+(c.alt?`<small>${esc(c.alt)}</small>`:'')+(isAdmin()?'<small>內部檢視中</small>':'');
   $('who').innerHTML=esc(me.name)+'<br>'+esc(ROLE[me.role]);
   const its=myItems().map(i=>stat(i));const sum=k=>its.reduce((a,s)=>a+s[k],0);
-  $('kpi').innerHTML=`${whF?`<div>倉庫區<b>${esc(whName(whF))}</b></div>`:''}<div>品項<b class="n">${its.length}</b></div><div>目前在庫<b class="n">${fmt(sum('stock'))}</b></div><div>累計已出貨<b class="n">${fmt(sum('shipped'))}</b></div><div>預計未出<b class="n">${fmt(sum('plan'))}</b></div><div>待確認（未扣）<b class="n">${fmt(sum('pend'))}</b></div>`;
+  $('kpi').style.display=isAdmin()?'':'none';
+  $('kpi').innerHTML=!isAdmin()?'':`${whF?`<div>倉庫區<b>${esc(whName(whF))}</b></div>`:''}<div>品項<b class="n">${its.length}</b></div><div>目前在庫<b class="n">${fmt(sum('stock'))}</b></div><div>累計已出貨<b class="n">${fmt(sum('shipped'))}</b></div><div>預計未出<b class="n">${fmt(sum('plan'))}</b></div><div>待確認（未扣）<b class="n">${fmt(sum('pend'))}</b></div>`;
   $('nav').innerHTML=tabs().map(([k,v])=>`<button data-t="${k}" class="${k===tab?'on':''}">${v}</button>`).join('');
   $('nav').querySelectorAll('button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
   ({books,ship,plan:planV,log,stock,wh:whV,addr:addrV,users:usersV})[tab]();
