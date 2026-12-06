@@ -83,6 +83,19 @@ function update_(name, key, val, patch) {
   return false;
 }
 
+function deleteWhere_(name, pred) {
+  const sh = sheet_(name);
+  const v = sh.getDataRange().getValues();
+  const head = v[0];
+  const keep = v.slice(1).filter(r => { const o = {}; head.forEach((h, i) => o[h] = String(r[i])); return !pred(o); });
+  const removed = v.length - 1 - keep.length;
+  if (removed) {
+    sh.getRange(2, 1, Math.max(v.length - 1, 1), head.length).clearContent();
+    if (keep.length) sh.getRange(2, 1, keep.length, head.length).setNumberFormat('@').setValues(keep.map(r => r.map(x => x instanceof Date ? Utilities.formatDate(x, 'Asia/Taipei', 'yyyy-MM-dd') : String(x))));
+  }
+  return removed;
+}
+
 /* ---------------- 密碼與登入 ---------------- */
 function hash_(salt, pw) {
   const b = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + '|' + pw, Utilities.Charset.UTF_8);
@@ -179,6 +192,12 @@ function handle_(action, r) {
         if (!admin && me.role !== 'edit') throw new Error('沒有權限');
         append_('Addr', [{ id: Utilities.getUuid().slice(0, 8), name: r.name, addr: r.addr, note: r.note, clients: admin ? Object.keys(clients_()) : [me.client] }]);
         return true;
+      }
+      case 'delItem': {
+        if (!admin) throw new Error('只有內部可以刪除書籍');
+        const n = deleteWhere_('Moves', m => m.item === String(r.id));
+        deleteWhere_('Items', i => i.id === String(r.id));
+        return n;
       }
       case 'delAddr': if (!admin) throw new Error('沒有權限'); return update_('Addr', 'id', r.id, null);
       case 'addWh': if (!admin) throw new Error('沒有權限'); append_('Wh', [{ id: 'w' + Utilities.getUuid().slice(0, 6), name: r.name, note: r.note }]); return true;
