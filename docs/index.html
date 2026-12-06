@@ -201,8 +201,8 @@ function render(){
 /* ---------- 書籍庫存 ---------- */
 function books(){
   $('main').innerHTML=`<div class="bar"><input id="q" placeholder="搜尋書名、版本、收件單位、備註…" value="${esc(q)}" aria-label="搜尋">
-  <select id="flt" aria-label="篩選"><option value="all">全部</option><option value="stock">有庫存</option><option value="zero">已出完</option><option value="plan">有預計出貨</option><option value="pend">有待確認</option><option value="neg">庫存異常（負數）</option></select>
-  <select id="sort" aria-label="排序"><option value="recent">最近異動優先</option><option value="name">書名</option><option value="stock">在庫多→少</option><option value="low">在庫少→多</option></select>
+  <select id="flt" aria-label="篩選"><option value="all">全部</option><option value="stock">有庫存</option><option value="zero">已出完</option></select>
+  <select id="sort" aria-label="排序"><option value="recent">最近異動優先</option><option value="stock">在庫多→少</option><option value="low">在庫少→多</option></select>
   ${isAdmin()?`<select id="whf" aria-label="倉庫區"><option value="">全部倉庫區</option>${whOpts(whF)}</select>`:''}
   <div class="seg" role="group" aria-label="顯示方式"><button type="button" data-v="card" class="${view==='card'?'on':''}">卡片</button><button type="button" data-v="table" class="${view==='table'?'on':''}">總表</button></div>
   ${isAdmin()?'<button id="newb">＋ 新增書籍</button>':''}</div><div id="list"></div>`;
@@ -214,7 +214,7 @@ function books(){
 function list(){
   const k=q.trim().toLowerCase();
   let T=titles().filter(t=>{if(!k)return true;if(t.title.toLowerCase().includes(k))return true;return t.eds.some(e=>e.it.ed.toLowerCase().includes(k)||e.it.note.toLowerCase().includes(k)||D.moves.some(m=>m.item===e.it.id&&((m.to||'').toLowerCase().includes(k)||(m.note||'').toLowerCase().includes(k))))});
-  const f={stock:t=>t.eds.some(e=>e.s.stock>0),zero:t=>t.eds.every(e=>e.s.stock===0),plan:t=>t.eds.some(e=>e.s.plan>0),pend:t=>t.eds.some(e=>e.s.pend>0),neg:t=>t.eds.some(e=>e.s.stock<0)}[flt];if(f)T=T.filter(f);
+  const f={stock:t=>t.eds.some(e=>e.s.stock>0),zero:t=>t.eds.every(e=>e.s.stock<=0)}[flt];if(f)T=T.filter(f);
   const tot=t=>t.eds.reduce((a,e)=>a+e.s.stock,0);
   T.sort({recent:(a,b)=>b.last.localeCompare(a.last),name:(a,b)=>a.title.localeCompare(b.title,'zh-Hant'),stock:(a,b)=>tot(b)-tot(a),low:(a,b)=>tot(a)-tot(b)}[sort]);
   if(view==='table'){table(T);return}
