@@ -220,6 +220,14 @@ function handle_(action, r) {
         update_('Users', 'u', r.u, { salt, hash: hash_(salt, pw) });
         return { pw };
       }
+      case 'setUser': {
+        if (!admin) throw new Error('沒有權限');
+        if (!['view', 'edit', 'admin'].includes(r.role)) throw new Error('權限不正確');
+        if (r.role !== 'admin' && !clients_()[r.client]) throw new Error('客戶帳號要選公司');
+        if (r.u === me.u && r.role !== 'admin') throw new Error('不能把自己改成客戶帳號');
+        if (!read_('Users').some(x => x.u === r.u)) throw new Error('找不到這個帳號');
+        return update_('Users', 'u', r.u, { name: String(r.name || '').trim() || r.u, role: r.role, client: r.role === 'admin' ? '' : r.client });
+      }
       case 'toggleUser': {
         if (!admin) throw new Error('沒有權限');
         if (r.u === me.u) throw new Error('不能停用自己');
