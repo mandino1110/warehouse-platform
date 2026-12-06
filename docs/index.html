@@ -160,7 +160,9 @@ try{TOKEN=sessionStorage.getItem('ws-t')}catch(e){}
 async function api(action,body={}){
   if(!API)throw new Error('尚未設定後端網址（config.js）');
   let j;try{const r=await fetch(API,{method:'POST',body:JSON.stringify({...body,action,token:TOKEN})});j=await r.json()}catch(e){throw new Error('連不上伺服器，請檢查網路後再試')}
+  if(!j.ok&&/不認得的動作/.test(j.error||''))throw new Error('後端程式還沒更新：請把最新的 Code.gs 貼到 Apps Script，再到「管理部署作業」選「新版本」部署。');
   if(!j.ok){if(action!=='login'&&/登入|停用/.test(j.error))showLogin(j.error);throw new Error(j.error)}return j.data}
+function alertBox(m){let x=document.getElementById('errBox');if(!x){x=document.createElement('div');x.id='errBox';x.style.cssText='position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:999;max-width:520px;background:#fff0f6;border:2px solid var(--m);color:#600;padding:12px 16px;border-radius:10px;box-shadow:0 4px 20px rgba(0,0,0,.2);cursor:pointer';x.title='點一下關閉';x.onclick=()=>x.remove();document.body.appendChild(x)}x.textContent='⚠ '+m+'（點一下關閉）'}
 function setD(d){D={items:d.items,moves:d.moves,addr:d.addr,wh:d.wh||[],users:d.users||[]};CL=d.clients;me=d.me}
 async function reload(){setD(await api('load'));render()}
 async function act(action,body,msg){document.body.style.cursor='progress';try{const r=await api(action,body);await reload();if(msg)toast(msg);return r}catch(e){toast(e.message);throw e}finally{document.body.style.cursor=''}}
@@ -233,7 +235,7 @@ function detail(title){
   </tbody></table></div>`;
   $('drawer').classList.remove('hide');$('dx').onclick=closeD;
   $('dIn').querySelectorAll('[data-ok]').forEach(b=>b.onclick=()=>{const m=D.moves.find(x=>x.id===b.dataset.ok);act('setMove',{id:m.id,patch:{status:'done',type:'出貨',date:m.date&&m.date<=today()?m.date:today(),note:(m.note?m.note+'；':'')+'由 '+me.name+' 確認出貨'}},'已確認出貨並扣庫存').then(()=>detail(title)).catch(()=>{})});
-  $('dIn').querySelectorAll('[data-di]').forEach(b=>b.onclick=()=>{if(!b.dataset.c){b.dataset.c=1;b.textContent='⚠ 確定刪除？（無法復原）再按一次';return}b.disabled=true;act('delItem',{id:b.dataset.di},'已刪除品項').then(()=>{myItems().some(i=>i.title===title)?detail(title):closeD()}).catch(()=>{})});
+  $('dIn').querySelectorAll('[data-di]').forEach(b=>b.onclick=()=>{if(!b.dataset.c){b.dataset.c=1;b.textContent='⚠ 確定刪除？（無法復原）再按一次';return}b.disabled=true;b.textContent='刪除中…';act('delItem',{id:b.dataset.di},'已刪除品項').then(()=>{myItems().some(i=>i.title===title)?detail(title):closeD()}).catch(e=>{b.disabled=false;delete b.dataset.c;b.textContent='刪除失敗，再試一次';alertBox(e.message)})});
   $('dIn').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{if(b.dataset.c){act('delMove',{id:b.dataset.del},'已刪除一筆紀錄').then(()=>detail(title)).catch(()=>{})}else{b.dataset.c=1;b.textContent='再按一次確認'}});
 }
 const SUPPLY=['初版入庫','補貨入庫','再版入庫','重印入庫'];
