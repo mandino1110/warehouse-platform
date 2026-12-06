@@ -186,10 +186,10 @@ $('pwb').onclick=()=>{$('dIn').innerHTML=`<div style="display:flex;gap:10px;alig
 function start(){$('login').classList.add('hide');$('app').classList.remove('hide');co=me.client||co||'xunye';tab='books';
   const s=$('coSel');s.classList.toggle('hide',!isAdmin());s.innerHTML=Object.entries(CL).map(([k,v])=>`<option value="${k}">${esc(v.name)}</option>`).join('');s.value=co;s.onchange=()=>{co=s.value;render()};render()}
 
-function tabs(){const t=[['books','書籍庫存'],['plan','預計出貨'],['log','異動紀錄']];if(me.role!=='view')t.splice(1,0,['ship',isAdmin()?'出貨登打':'出貨申請']);if(isAdmin())t.push(['stock','補貨・退回・特裝盒'],['wh','倉庫區'],['addr','收件地址'],['users','帳號管理']);else t.push(['addr','收件地址']);return t}
+function tabs(){if(!isAdmin())return me.role==='edit'?[['books','書籍庫存'],['ship','出貨申請']]:[['books','書籍庫存']];const t=[['books','書籍庫存'],['plan','預計出貨'],['log','異動紀錄']];t.splice(1,0,['ship','出貨登打']);if(isAdmin())t.push(['stock','補貨・退回・特裝盒'],['wh','倉庫區'],['addr','收件地址'],['users','帳號管理']);else t.push(['addr','收件地址']);return t}
 function render(){
   const c=CL[co];$('coName').innerHTML=esc(c.name)+(c.alt?`<small>${esc(c.alt)}</small>`:'')+(isAdmin()?'<small>內部檢視中</small>':'');
-  $('who').innerHTML=esc(me.name)+'<br>'+esc(ROLE[me.role]);
+  $('who').innerHTML=esc(me.name)+(isAdmin()?'<br>'+esc(ROLE[me.role]):'');
   const its=myItems().map(i=>stat(i));const sum=k=>its.reduce((a,s)=>a+s[k],0);
   $('kpi').style.display=isAdmin()?'':'none';
   $('kpi').innerHTML=!isAdmin()?'':`${whF?`<div>倉庫區<b>${esc(whName(whF))}</b></div>`:''}<div>品項<b class="n">${its.length}</b></div><div>目前在庫<b class="n">${fmt(sum('stock'))}</b></div><div>累計已出貨<b class="n">${fmt(sum('shipped'))}</b></div><div>預計未出<b class="n">${fmt(sum('plan'))}</b></div><div>待確認（未扣）<b class="n">${fmt(sum('pend'))}</b></div>`;
@@ -249,7 +249,7 @@ function table(T){
     const adj=ms.filter(m=>m.status==='done'&&!SUPPLY.includes(m.type)&&m.type!=='出貨').reduce((a,m)=>a+m.qty,0);
     const sh=ms.filter(m=>m.status==='done'&&m.type==='出貨').sort((a,b)=>(a.date||'9').localeCompare(b.date||'9')).map(m=>md(m.date)+esc(m.to)+fmt(-m.qty));
     const pe=ms.filter(m=>m.status==='pending').map(m=>md(m.date)+esc(m.to)+fmt(-m.qty));
-    return `<tr data-t="${esc(t.title)}"><td class="nm">${esc(t.title)}｜${esc(it.ed.replace(/（.*）/,''))}</td><td class="r n">${fmt(sup)}</td><td class="r n ${adj?'adj':''}">${adj?(adj>0?'+':'')+fmt(adj):''}</td><td class="r n">${fmt(s.shipped)}</td><td class="r n b ${s.stock<0?'neg':''}">${fmt(s.stock)}</td><td class="r n ${s.pend?'pd':''}">${s.pend?fmt(s.pend):''}</td><td class="r n">${s.plan?fmt(s.plan):''}</td><td class="memo">${sh.join('、')}${pe.length?'｜待確認：'+pe.join('、'):''}${it.note?'｜'+esc(it.note):''}</td></tr>`}).join('')}</tbody></table></div><p class="hint">點任一列看完整紀錄。數量＝初版＋補貨＋再版＋重印；調整＝退回、組裝拆解、盤點、報廢等。</p>`;
+    return `<tr data-t="${esc(t.title)}"><td class="nm">${esc(t.title)}｜${esc(it.ed.replace(/（.*）/,''))}</td><td class="r n">${fmt(sup)}</td><td class="r n ${adj?'adj':''}">${adj?(adj>0?'+':'')+fmt(adj):''}</td><td class="r n">${fmt(s.shipped)}</td><td class="r n b ${s.stock<0?'neg':''}">${fmt(s.stock)}</td><td class="r n ${s.pend?'pd':''}">${s.pend?fmt(s.pend):''}</td><td class="r n">${s.plan?fmt(s.plan):''}</td><td class="memo">${sh.length?sh.join('、'):'<span class="hint">尚未出貨</span>'}${pe.length?'｜待確認：'+pe.join('、'):''}</td></tr>`}).join('')}</tbody></table></div><p class="hint">點任一列看完整紀錄。數量＝初版＋補貨＋再版＋重印；調整＝退回、組裝拆解、盤點、報廢等。</p>`;
   $('list').querySelectorAll('tr[data-t]').forEach(tr=>tr.onclick=()=>detail(tr.dataset.t));
 }
 const closeD=()=>$('drawer').classList.add('hide');
