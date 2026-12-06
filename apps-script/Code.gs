@@ -14,8 +14,8 @@ function clients_() {
 
 const COLS = {
   Users: ['u', 'salt', 'hash', 'role', 'client', 'name', 'off'],
-  Items: ['id', 'client', 'title', 'ed', 'unit', 'note'],
-  Moves: ['id', 'item', 'date', 'type', 'qty', 'to', 'status', 'note', 'by', 'at', 'g', 'wh', 'addr', 'lg', 'no'],
+  Items: ['id', 'client', 'title', 'ed', 'unit', 'note', 'by', 'at'],
+  Moves: ['id', 'item', 'date', 'type', 'qty', 'to', 'status', 'note', 'by', 'at', 'g', 'wh', 'addr', 'lg', 'no', 'eby', 'eat'],
   Addr: ['id', 'name', 'addr', 'note', 'clients'],
   Wh: ['id', 'name', 'note'],
   Sessions: ['token', 'u', 'exp'],
@@ -32,6 +32,9 @@ function sheet_(name) {
     sh.getRange(1, 1, 1, COLS[name].length).setValues([COLS[name]]).setFontWeight('bold');
     sh.setFrozenRows(1);
     sh.getRange('A:Z').setNumberFormat('@'); // 全部當文字存，避免日期被自動轉換
+  } else if (sh.getLastColumn() < COLS[name].length) {
+    // 舊表少了新欄位（例如最後修改人），補上表頭；新欄位都加在最後，舊資料不受影響
+    sh.getRange(1, 1, 1, COLS[name].length).setValues([COLS[name]]).setFontWeight('bold');
   }
   return sh;
 }
@@ -171,9 +174,9 @@ function handle_(action, r) {
             if (me.role !== 'edit') throw new Error('僅閱覽帳號不能新增');
             m = { item: m.item, date: m.date, to: m.to, qty: -Math.abs(Number(m.qty)), note: m.note, addr: m.addr, type: '出貨申請', status: 'req', wh: 'main' };
           }
-          return Object.assign({}, m, { id: m.id || Utilities.getUuid().slice(0, 8), by: me.name, at: stamp });
+          return Object.assign({}, m, { id: m.id || Utilities.getUuid().slice(0, 8), by: me.name, at: stamp, eby: '', eat: '' });
         });
-        append_('Items', newItems.map(i => Object.assign({}, i, { id: i.id || Utilities.getUuid().slice(0, 8) })));
+        append_('Items', newItems.map(i => Object.assign({}, i, { id: i.id || Utilities.getUuid().slice(0, 8), by: me.name, at: stamp })));
         append_('Moves', moves);
         if (r.newAddr && (admin || me.role === 'edit')) {
           const A = read_('Addr');
@@ -185,6 +188,7 @@ function handle_(action, r) {
         if (!admin) throw new Error('只有內部可以確認');
         const p = {};
         ['status', 'type', 'date', 'note'].forEach(k => { if (k in r.patch) p[k] = r.patch[k]; });
+        p.eby = me.name; p.eat = stamp;
         return update_('Moves', 'id', r.id, p);
       }
       case 'delMove': if (!admin) throw new Error('只有內部可以刪除'); return update_('Moves', 'id', r.id, null);
