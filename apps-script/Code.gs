@@ -15,7 +15,7 @@ function clients_() {
 const COLS = {
   Users: ['u', 'salt', 'hash', 'role', 'client', 'name', 'off'],
   Items: ['id', 'client', 'title', 'ed', 'unit', 'note', 'by', 'at'],
-  Moves: ['id', 'item', 'date', 'type', 'qty', 'to', 'status', 'note', 'by', 'at', 'g', 'wh', 'addr', 'lg', 'no', 'eby', 'eat'],
+  Moves: ['id', 'item', 'date', 'type', 'qty', 'to', 'status', 'note', 'by', 'at', 'g', 'wh', 'addr', 'lg', 'no', 'eby', 'eat', 'oq'],
   Addr: ['id', 'name', 'addr', 'note', 'clients'],
   Wh: ['id', 'name', 'note'],
   Sessions: ['token', 'u', 'exp'],
@@ -189,7 +189,7 @@ function handle_(action, r) {
       case 'setMove': {
         if (!admin) throw new Error('只有內部可以確認');
         const p = {};
-        ['status', 'type', 'date', 'note'].forEach(k => { if (k in r.patch) p[k] = r.patch[k]; });
+        ['status', 'type', 'date', 'note', 'oq'].forEach(k => { if (k in r.patch) p[k] = r.patch[k]; });
         p.eby = me.name; p.eat = stamp;
         return update_('Moves', 'id', r.id, p);
       }
@@ -252,7 +252,12 @@ function load_(me) {
   if (!admin) {
     items = items.filter(i => i.client === me.client);
     const ids = new Set(items.map(i => i.id));
-    moves = moves.filter(m => ids.has(m.item) && !String(m.type).startsWith('調倉')).map(m => { const c = Object.assign({}, m); delete c.wh; return c; });
+    // 客戶看到的是訂購數（oq），內部看實際數量（qty）
+    moves = moves.filter(m => ids.has(m.item) && !String(m.type).startsWith('調倉')).map(m => {
+      const c = Object.assign({}, m);
+      if (c.oq !== '' && c.oq !== undefined && c.oq !== null && !isNaN(Number(c.oq))) c.qty = Number(c.oq);
+      delete c.wh; delete c.oq; return c;
+    });
     addr = addr.filter(a => a.clients.includes(me.client));
   }
   const out = { me: pub_(me), clients: clients_(), items, moves, addr };

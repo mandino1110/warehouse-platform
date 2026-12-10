@@ -236,7 +236,7 @@ function detail(title){
   $('dIn').innerHTML=`<div style="display:flex;gap:8px;align-items:start;flex-wrap:wrap"><h2 style="flex:1;min-width:180px">${esc(title)}</h2>${isAdmin()?eds.map(it=>`<button class="del" data-di="${it.id}" title="連同所有進出紀錄一起刪除，無法復原">🗑 刪除${eds.length>1?'「'+esc(it.ed)+'」':'這本書'}</button>`).join(''):''}<button id="dx" class="s">關閉</button></div>
   <div class="cols">${eds.map(it=>{const s=stat(it);return `<div><span class="hint">${esc(it.ed)}</span><b class="n">${s.stock<=0?'已出完':fmt(s.stock)+' '+esc(it.unit)}</b><span class="hint">已出 ${fmt(s.shipped)}・可用 ${fmt(Math.max(0,s.avail))}</span>${isAdmin()&&D.wh.length>1?`<div class="hint" style="margin-top:4px">${D.wh.map(w=>{const v=stat(it,w.id).stock;return v?esc(w.name)+' '+fmt(v):''}).filter(Boolean).join('・')}</div>`:''}${it.note?`<div class="hint" style="margin-top:4px">${esc(it.note)}</div>`:''}${isAdmin()&&it.by?`<div class="hint" style="margin-top:4px">建立：${esc(it.by)}${it.at?' '+tm(it.at):''}</div>`:''}</div>`}).join('')}</div>
   <div class="scroll"><table class="stack"><thead><tr><th>日期</th><th>版本</th><th>類型</th><th>對象</th>${isAdmin()?'<th>倉庫區</th>':''}<th class="r">數量</th><th>備註</th>${isAdmin()?'<th>最後修改</th><th></th>':''}</tr></thead><tbody>
-  ${ms.map(m=>{const it=eds.find(i=>i.id===m.item);return `<tr><td class="n">${m.date||'待補'}</td><td>${esc(it.ed.replace(/（.*）/,''))}</td><td>${esc(m.type)} ${st[m.status]||''}</td><td>${esc(m.to)}</td>${isAdmin()?`<td class="hint">${esc(whName(W(m)))}</td>`:''}<td class="r n ${m.qty>0?'plus':''}">${m.qty>0?'+':''}${fmt(m.qty)}</td><td class="hint">${esc(m.note)}${m.no?'<br>單號 '+esc(m.no):''}</td>${isAdmin()?`<td class="hint">${who(m)}</td><td>${m.status!=='done'?`<button class="s" data-ok="${m.id}">確認出貨</button> `:''}<button class="s d" data-del="${m.id}">刪除</button></td>`:''}</tr>`}).join('')}
+  ${ms.map(m=>{const it=eds.find(i=>i.id===m.item);return `<tr><td class="n">${m.date||'待補'}</td><td>${esc(it.ed.replace(/（.*）/,''))}</td><td>${esc(m.type)} ${st[m.status]||''}</td><td>${esc(m.to)}</td>${isAdmin()?`<td class="hint">${esc(whName(W(m)))}</td>`:''}<td class="r n ${m.qty>0?'plus':''}">${m.qty>0?'+':''}${fmt(m.qty)}${isAdmin()&&m.oq!==''&&m.oq!=null&&+m.oq!==m.qty?`<br><small class="hint">客戶看 ${fmt(m.oq)}</small>`:''}</td><td class="hint">${esc(m.note)}${m.no?'<br>單號 '+esc(m.no):''}</td>${isAdmin()?`<td class="hint">${who(m)}</td><td>${m.status!=='done'?`<button class="s" data-ok="${m.id}">確認出貨</button> `:''}<button class="s d" data-del="${m.id}">刪除</button></td>`:''}</tr>`}).join('')}
   </tbody></table></div>`;
   $('drawer').classList.remove('hide');$('dx').onclick=closeD;
   $('dIn').querySelectorAll('[data-ok]').forEach(b=>b.onclick=()=>{const m=D.moves.find(x=>x.id===b.dataset.ok);act('setMove',{id:m.id,patch:{status:'done',type:'出貨',date:m.date&&m.date<=today()?m.date:today(),note:(m.note?m.note+'；':'')+'由 '+me.name+' 確認出貨'}},'已確認出貨並扣庫存').then(()=>detail(title)).catch(()=>{})});
@@ -296,7 +296,7 @@ function ship(){
 function stock(){
   $('main').innerHTML=`<div class="panel"><h2>補貨・再版・重印・退回・報廢</h2><p class="sub">入庫類會加回庫存；報廢／NG 會扣掉。重印時可以先記「報廢／NG」再記「重印入庫」，兩筆都留紀錄。</p>
   <form id="rf"><div class="f2"><div><label for="rt">類型</label><select id="rt">${['補貨入庫','再版入庫','重印入庫','退回入庫','報廢／NG','盤點調整'].map(x=>`<option>${x}</option>`).join('')}</select></div>
-  <div><label for="ri">書籍</label><select id="ri">${itemOpts()}</select></div><div><label for="rq">數量</label><input id="rq" type="number" required></div>
+  <div><label for="ri">書籍</label><select id="ri">${itemOpts()}</select></div><div><label for="rq">實際數量</label><input id="rq" type="number" required></div><div><label for="ro">客戶看到的數量（選填）</label><input id="ro" type="number" placeholder="例：訂購 350，空白＝同實際"></div>
   <div><label for="rd">日期</label><input id="rd" type="date" value="${today()}"></div><div><label for="rh">倉庫區</label><select id="rh">${whOpts(whF||'main')}</select></div><div><label for="rwS">來源／退回自</label>${pick('rw')}</div></div>
   <label for="rn">備註</label><input id="rn" placeholder="例：P49 降墨重印、換貨退回 68 套"><p class="hint">盤點調整的數量可填負數，例如實點少 13 就填 −13。</p><button class="p">儲存</button></form></div>
   <div class="panel"><h2>特裝盒：組裝與拆解</h2><p class="sub">平裝、特裝、空盒各自有庫存。組裝＝平裝減、空盒減、特裝加；拆解＝反過來，盒子可選擇回收成空盒或報廢。</p>
@@ -307,7 +307,7 @@ function stock(){
   <label id="krl"><input type="checkbox" id="kr" style="width:auto;min-height:0" checked> 拆解時盒子回收成空盒（不勾＝盒子報廢）</label>
   <div id="kw" class="warn"></div><button class="p" style="margin-top:8px">執行</button></form></div>`;
   bindPick('rw');
-  $('rf').onsubmit=e=>{e.preventDefault();const t=$('rt').value,n=+$('rq').value;const qty=t==='報廢／NG'?-Math.abs(n):t==='盤點調整'?n:Math.abs(n);NM.push({id:uid(),item:$('ri').value,date:$('rd').value,type:t,qty,to:$('rw').value,status:'done',wh:$('rh').value,note:$('rn').value,by:me.name});commit('已記錄 '+t)};
+  $('rf').onsubmit=e=>{e.preventDefault();const t=$('rt').value,n=+$('rq').value;const qty=t==='報廢／NG'?-Math.abs(n):t==='盤點調整'?n:Math.abs(n);const ro=$('ro').value;NM.push({id:uid(),item:$('ri').value,date:$('rd').value,type:t,qty,oq:ro===''?'':(qty<0?-Math.abs(+ro):t==='盤點調整'?+ro:Math.abs(+ro)),to:$('rw').value,status:'done',wh:$('rh').value,note:$('rn').value,by:me.name});commit('已記錄 '+t)};
   $('kf').onsubmit=e=>{e.preventDefault();const t=$('kt').value,n=+$('kq').value,a=$('kk').value==='a',d=$('kd').value,g=uid();
     const find=ed=>myItems().find(i=>i.title===t&&i.ed.startsWith(ed));let p=find('平裝'),s=find('特裝');
     if(!p||!s){$('kw').textContent='這本書需要同時有「平裝」與「特裝」兩個品項。可在書籍庫存按「新增書籍」補上。';return}
@@ -390,17 +390,17 @@ function newBook(){
   const E=[['平裝','本'],['特裝','套'],['空盒','個']];
   $('dIn').innerHTML=`<div style="display:flex;gap:10px;align-items:start"><h2 style="flex:1">新增書籍到 ${esc(CL[co].name)}</h2><button id="dx" class="s">關閉</button></div>
   <form id="nf"><label for="nt">書名＋冊次</label><input id="nt" required placeholder="例：誅殺關係2">
-  <p class="hint">勾選這本書有哪些版本，填入庫數量（還沒到貨可以填 0，到貨後再用「補貨入庫」記）。</p>
-  ${E.map(([e,u],k)=>`<div class="line" style="grid-template-columns:minmax(0,1fr) 120px"><label style="margin:0;color:var(--ink)"><input type="checkbox" data-e="${e}" data-u="${u}" ${k<2?'checked':''} style="width:auto;min-height:0"> ${e}（${u}）</label><input type="number" min="0" value="0" aria-label="${e}數量" data-q="${e}"></div>`).join('')}
-  <div class="line" style="grid-template-columns:minmax(0,1fr) 90px 120px"><input id="nx" placeholder="其他版本名稱（例：書衣＋番外）"><select id="nxu" aria-label="單位"><option>本</option><option>套</option><option>個</option></select><input id="nxq" type="number" min="0" value="0" aria-label="其他版本數量"></div>
+  <p class="hint">勾選這本書有哪些版本，填實際入庫數量（還沒到貨可以填 0，到貨後再用「補貨入庫」記）。「客戶看到」填訂購數，空白就跟實際數量一樣。</p><div class="line hint" style="grid-template-columns:minmax(0,1fr) 120px 120px;margin:0"><span></span><span>實際數量</span><span>客戶看到</span></div>
+  ${E.map(([e,u],k)=>`<div class="line" style="grid-template-columns:minmax(0,1fr) 120px 120px"><label style="margin:0;color:var(--ink)"><input type="checkbox" data-e="${e}" data-u="${u}" ${k<2?'checked':''} style="width:auto;min-height:0"> ${e}（${u}）</label><input type="number" min="0" value="0" aria-label="${e}數量" data-q="${e}"><input type="number" min="0" placeholder="訂購數" aria-label="${e}客戶看到的數量" data-o="${e}"></div>`).join('')}
+  <div class="line" style="grid-template-columns:minmax(0,1fr) 70px 120px 120px"><input id="nx" placeholder="其他版本名稱（例：第7冊）"><select id="nxu" aria-label="單位"><option>本</option><option>套</option><option>個</option></select><input id="nxq" type="number" min="0" value="0" aria-label="其他版本數量"><input id="nxo" type="number" min="0" placeholder="訂購數" aria-label="其他版本客戶看到的數量"></div>
   <div class="f2"><div><label for="nd">入庫日期</label><input id="nd" type="date" value="${today()}"></div><div><label for="nh">放在哪個倉庫區</label><select id="nh">${whOpts(whF||'main')}</select></div></div>
   <label for="nn">備註</label><input id="nn"><div id="nw" class="warn"></div><button class="p" style="margin-top:12px">新增</button></form>`;
   $('drawer').classList.remove('hide');$('dx').onclick=closeD;
-  $('nf').onsubmit=e=>{e.preventDefault();const t=$('nt').value.trim();const L=[...$('nf').querySelectorAll('[data-e]')].filter(c=>c.checked).map(c=>[c.dataset.e,c.dataset.u,+$('nf').querySelector(`[data-q="${c.dataset.e}"]`).value]);
-    if($('nx').value.trim())L.push([$('nx').value.trim(),$('nxu').value,+$('nxq').value]);
+  $('nf').onsubmit=e=>{e.preventDefault();const t=$('nt').value.trim();const L=[...$('nf').querySelectorAll('[data-e]')].filter(c=>c.checked).map(c=>[c.dataset.e,c.dataset.u,+$('nf').querySelector(`[data-q="${c.dataset.e}"]`).value,$('nf').querySelector(`[data-o="${c.dataset.e}"]`).value]);
+    if($('nx').value.trim())L.push([$('nx').value.trim(),$('nxu').value,+$('nxq').value,$('nxo').value]);
     if(!L.length){$('nw').textContent='至少要勾一個版本。';return}
     const dup=L.filter(([ed])=>myItems().some(i=>i.title===t&&i.ed===ed));if(dup.length){$('nw').textContent=`「${t}」已經有 ${dup.map(d=>d[0]).join('、')}，要加數量請用「補貨入庫」。`;return}
-    L.forEach(([ed,unit,n])=>{const id='i'+uid();NI.push({id,client:co,title:t,ed,unit,note:$('nn').value.trim()});if(n)NM.push({id:uid(),item:id,date:$('nd').value,type:'初版入庫',qty:n,to:'',status:'done',wh:$('nh').value,note:'',by:me.name})});
+    L.forEach(([ed,unit,n,oq])=>{const id='i'+uid();NI.push({id,client:co,title:t,ed,unit,note:$('nn').value.trim()});if(n||oq)NM.push({id:uid(),item:id,date:$('nd').value,type:'初版入庫',qty:n,oq:oq===''||oq==null?'':+oq,to:'',status:'done',wh:$('nh').value,note:'',by:me.name})});
     closeD();commit(`已新增「${t}」${L.map(l=>l[0]).join('、')}`)};
 }
 if(TOKEN)api('load').then(d=>{setD(d);start()}).catch(()=>showLogin(''));
