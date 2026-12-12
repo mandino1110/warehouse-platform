@@ -161,6 +161,7 @@ function handle_(action, r) {
     const key = PropertiesService.getScriptProperties().getProperty('SVC_KEY');
     if (!key || String(r.key || '') !== key) { Utilities.sleep(800); throw new Error('服務金鑰不正確'); }
     if (action === 'svcClients') return clients_();
+    if (action === 'svcCases') return svcCases_(String(r.match || ''));
     const client = String(r.client || '');
     if (!clients_()[client]) throw new Error('找不到這個客戶');
     if (action === 'svcSummary') return svcSummary_(client);
@@ -344,3 +345,21 @@ function svcSummary_(client) {
   });
   return { client: client, name: (d.clients[client] || {}).name || client, items: out, at: new Date().toISOString() };
 }
+
+/* 給助理阿哀的案件進度：讀 Daniel 的「AI 客戶案件總表」，只回客戶欄含關鍵字的案件，而且只回可以給客戶看的欄位
+ * （不回負責人、來源訊息、確認層級、優先程度、待辦、異常備註）。第一次用要在編輯器執行一次 testCases 授權讀取那份試算表。 */
+const CASE_SHEET_ID = '1Ox6NVnOpzMbBJg80LQi5V__qGWMpjGf-F-a58u7w9hI';
+function svcCases_(match) {
+  const keys = match.split(/[、,，\s]+/).map(k => k.trim()).filter(k => k.length >= 2);
+  if (!keys.length) throw new Error('沒有案件關鍵字');
+  const sh = SpreadsheetApp.openById(CASE_SHEET_ID).getSheetByName('案件總表');
+  const v = sh.getDataRange().getDisplayValues();
+  const h = v[0].map(String), col = n => h.findIndex(x => x.indexOf(n) >= 0);
+  const C = { client: col('客戶'), item: col('品名'), kind: col('工作類別'), state: col('目前狀態'), due: col('預計交期'), done: col('實際完成日'), spec: col('數量'), note: col('最新進度'), upd: col('最後更新') };
+  const old = Date.now() - 60 * 864e5, cut = (t, n) => String(t || '').slice(0, n);
+  const rows = v.slice(1).filter(r => keys.some(k => String(r[C.client] || '').indexOf(k) >= 0)).filter(r => {
+    const d = Date.parse(String(r[C.done] || '').replace(/\//g, '-')); return !d || d > old; });
+  return rows.slice(0, 15).map(r => ({ item: cut(r[C.item], 80), kind: cut(r[C.kind], 20), state: cut(r[C.state], 200), due: cut(r[C.due], 120),
+    done: cut(r[C.done], 30), spec: cut(r[C.spec], 300), note: cut(r[C.note], 500), upd: cut(r[C.upd], 30) }));
+}
+function testCases() { Logger.log(JSON.stringify(svcCases_('鈔快')).slice(0, 500)); }

@@ -54,4 +54,5 @@
 1. Apps Script 編輯器左邊齒輪「專案設定」→ 最下面「指令碼屬性」→ 新增屬性 `SVC_KEY`，值是一串自己產生的長亂碼（20 字以上）。
 2. 貼上新版 `Code.gs` → 部署 → 管理部署作業 → 編輯 → 版本選「新版本」→ 部署（網址不變）。
 3. Cloudflare `print-estimator` 專案 → Settings → Variables and secrets → 新增 Secret `WAREHOUSE_KEY`，值跟 `SVC_KEY` 一模一樣。
-4. 沒設 `SVC_KEY` 時服務入口整段關閉，原本的網站不受影響。
+4. 貼上新版後，在編輯器上方函式選單選 `testCases` 按「執行」一次，同意讀取「AI 客戶案件總表」的授權（助理阿哀回答案件進度用）。
+5. 沒設 `SVC_KEY` 時服務入口整段關閉，原本的網站不受影響。
