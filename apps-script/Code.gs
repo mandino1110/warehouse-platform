@@ -155,6 +155,26 @@ function handle_(action, r) {
     return { token, me: pub_(u) };
   }
 
+  // ---- 給「印刷知識庫／助理阿哀」用的服務入口（2026/12/13）----
+  // 用試算表的「指令碼屬性」SVC_KEY 驗證；沒設 SVC_KEY 就整段關閉。只回單一客戶的資料。
+  if (String(action).startsWith('svc')) {
+    const key = PropertiesService.getScriptProperties().getProperty('SVC_KEY');
+    if (!key || String(r.key || '') !== key) { Utilities.sleep(800); throw new Error('服務金鑰不正確'); }
+    if (action === 'svcClients') return clients_();
+    const client = String(r.client || '');
+    if (!clients_()[client]) throw new Error('找不到這個客戶');
+    if (action === 'svcSummary') return svcSummary_(client);
+    if (action === 'svcLink') {
+      // 幫這個客戶的帳號開一個 30 分鐘的登入，讓知識庫直接帶進倉儲平台
+      const u = read_('Users').find(x => x.client === client && x.role !== 'admin' && !x.off && (!r.u || x.u === r.u));
+      if (!u) throw new Error('這個客戶還沒有倉儲帳號');
+      const token = Utilities.getUuid() + Utilities.getUuid().slice(0, 8);
+      append_('Sessions', [{ token, u: u.u, exp: Date.now() + 30 * 60e3 }]);
+      return { token };
+    }
+    throw new Error('不認得的服務動作');
+  }
+
   const me = userOf_(r.token);
   const admin = me.role === 'admin';
   const lock = LockService.getScriptLock();
@@ -308,4 +328,19 @@ function resetAdmin() {
     Logger.log('原本沒有 admin 帳號，已建立。');
   }
   Logger.log('admin 的新密碼：' + pw);
+}
+
+/* 給助理阿哀的摘要：每本書的庫存、最近出貨、預計出貨與待確認（客戶看得到的範圍，不含倉庫區與調倉） */
+function svcSummary_(client) {
+  const d = load_({ role: 'client', client: client, u: 'svc', name: 'svc' });
+  const out = d.items.map(it => {
+    const ms = d.moves.filter(m => m.item === it.id);
+    const done = ms.filter(m => m.status === 'done');
+    const stock = done.reduce((a, m) => a + Number(m.qty || 0), 0);
+    const shipped = done.filter(m => m.type === '出貨').sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
+      .slice(0, 5).map(m => ({ date: m.date, to: m.to, qty: -Number(m.qty || 0) }));
+    const open = ms.filter(m => m.status !== 'done').map(m => ({ date: m.date, type: m.type, status: m.status, to: m.to, qty: Number(m.qty || 0) }));
+    return { title: it.title, ed: it.ed, unit: it.unit, stock: stock, shipped: shipped, open: open };
+  });
+  return { client: client, name: (d.clients[client] || {}).name || client, items: out, at: new Date().toISOString() };
 }

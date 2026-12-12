@@ -158,6 +158,8 @@ const W=m=>m.wh||'main';const whName=id=>(D.wh.find(w=>w.id===id)||{name:'印研
 const whOpts=sel=>D.wh.map(w=>`<option value="${w.id}" ${w.id===sel?'selected':''}>${esc(w.name)}</option>`).join('');
 let view='card';try{view=localStorage.getItem('ws-view')||'card'}catch(e){}
 let me=null,co=null,tab='books',q='',flt='all',sort='recent',whF='',TOKEN=null,NI=[],NM=[],NA=null;
+/* 從印刷知識庫帶進來：網址 #t=登入碼，存起來後把網址清乾淨 */
+try{const m=/[#&]t=([A-Za-z0-9-]{20,80})/.exec(location.hash);if(m){sessionStorage.setItem('ws-t',m[1]);history.replaceState(null,'',location.pathname+location.search)}}catch(e){}
 try{TOKEN=sessionStorage.getItem('ws-t')}catch(e){}
 async function api(action,body={}){
   if(!API)throw new Error('尚未設定後端網址（config.js）');
