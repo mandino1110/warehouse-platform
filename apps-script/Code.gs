@@ -162,6 +162,7 @@ function handle_(action, r) {
     if (!key || String(r.key || '') !== key) { Utilities.sleep(800); throw new Error('服務金鑰不正確'); }
     if (action === 'svcClients') return clients_();
     if (action === 'svcCases') return svcCases_(String(r.match || ''));
+    if (action === 'svcHistory') return svcHistory_(String(r.match || ''));
     const client = String(r.client || '');
     if (!clients_()[client]) throw new Error('找不到這個客戶');
     if (action === 'svcSummary') return svcSummary_(client);
@@ -361,6 +362,23 @@ function svcCases_(match) {
     const d = Date.parse(String(r[C.done] || '').replace(/\//g, '-')); return !d || d > old; });
   return rows.slice(0, 15).map(r => ({ item: cut(r[C.item], 80), kind: cut(r[C.kind], 20), state: cut(r[C.state], 200), due: cut(r[C.due], 120),
     done: cut(r[C.done], 30), spec: cut(r[C.spec], 300), note: cut(r[C.note], 500), upd: cut(r[C.upd], 30) }));
+}
+/** 這位客戶做過的案子：只回品名與月份（從案件ID取），不回狀態、進度、備註 */
+function svcHistory_(match) {
+  const keys = match.split(/[、,，\s]+/).map(k => k.trim()).filter(k => k.length >= 2);
+  if (!keys.length) throw new Error('沒有案件關鍵字');
+  const v = SpreadsheetApp.openById(CASE_SHEET_ID).getSheetByName('案件總表').getDataRange().getDisplayValues();
+  const h = v[0].map(String), col = n => h.findIndex(x => x.indexOf(n) >= 0);
+  const cId = col('案件ID'), cCl = col('客戶'), cIt = col('品名'), cKind = col('工作類別');
+  const seen = {}, out = [];
+  v.slice(1).forEach(r => {
+    if (!keys.some(k => String(r[cCl] || '').indexOf(k) >= 0)) return;
+    const item = String(r[cIt] || '').trim().slice(0, 80); if (!item || seen[item]) return; seen[item] = 1;
+    const m = String(r[cId] || '').match(/^(\d{4})(\d{2})/);
+    out.push({ item: item, month: m ? m[1] + '-' + m[2] : '', kind: String(r[cKind] || '').slice(0, 20) });
+  });
+  out.sort((a, b) => b.month.localeCompare(a.month));
+  return out.slice(0, 60);
 }
 /** 一鍵設定：在編輯器選這個函式按「執行」。
  *  沒有 SVC_KEY 就自動產生一把存好；同時試讀案件總表（第一次會跳授權視窗）。
