@@ -51,8 +51,8 @@
 
 ## 串接印刷知識庫（助理阿哀）2026/12/13
 知識庫網站（Cloudflare）用服務金鑰向這個後端拿「單一客戶」的庫存摘要，或開一個 30 分鐘的登入讓客戶一鍵進倉儲平台。
-1. Apps Script 編輯器左邊齒輪「專案設定」→ 最下面「指令碼屬性」→ 新增屬性 `SVC_KEY`，值是一串自己產生的長亂碼（20 字以上）。
-2. 貼上新版 `Code.gs` → 部署 → 管理部署作業 → 編輯 → 版本選「新版本」→ 部署（網址不變）。
-3. Cloudflare `print-estimator` 專案 → Settings → Variables and secrets → 新增 Secret `WAREHOUSE_KEY`，值跟 `SVC_KEY` 一模一樣。
-4. 貼上新版後，在編輯器上方函式選單選 `testCases` 按「執行」一次，同意讀取「AI 客戶案件總表」的授權（助理阿哀回答案件進度用）。
+1. 貼上新版 `Code.gs` → 存檔。
+2. 函式選單選 `setupService` → 執行，同意授權。它會自動產生並存好 `SVC_KEY`、試讀案件總表，並在執行紀錄印出金鑰。
+3. 部署 → 管理部署作業 → 編輯 → 版本選「新版本」→ 部署（網址不變）。
+4. Cloudflare `print-estimator` 專案 → Settings → Variables and secrets → 新增 Secret `WAREHOUSE_KEY`，值貼上那串金鑰。
 5. 沒設 `SVC_KEY` 時服務入口整段關閉，原本的網站不受影響。

@@ -362,4 +362,16 @@ function svcCases_(match) {
   return rows.slice(0, 15).map(r => ({ item: cut(r[C.item], 80), kind: cut(r[C.kind], 20), state: cut(r[C.state], 200), due: cut(r[C.due], 120),
     done: cut(r[C.done], 30), spec: cut(r[C.spec], 300), note: cut(r[C.note], 500), upd: cut(r[C.upd], 30) }));
 }
+/** 一鍵設定：在編輯器選這個函式按「執行」。
+ *  沒有 SVC_KEY 就自動產生一把存好；同時試讀案件總表（第一次會跳授權視窗）。
+ *  執行紀錄會印出金鑰，複製到 Cloudflare 的 WAREHOUSE_KEY。 */
+function setupService() {
+  const props = PropertiesService.getScriptProperties();
+  let key = props.getProperty('SVC_KEY');
+  if (!key) { key = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''); props.setProperty('SVC_KEY', key); }
+  const n = SpreadsheetApp.openById(CASE_SHEET_ID).getSheetByName('案件總表').getLastRow() - 1;
+  Logger.log('✅ 設定完成。案件總表讀取正常（共 ' + n + ' 列）。');
+  Logger.log('下面這串就是金鑰，整串複製到 Cloudflare 的 WAREHOUSE_KEY（不要傳給別人）：');
+  Logger.log(key);
+}
 function testCases() { Logger.log(JSON.stringify(svcCases_('鈔快')).slice(0, 500)); }
